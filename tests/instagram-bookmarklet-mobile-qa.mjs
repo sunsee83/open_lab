@@ -156,8 +156,33 @@ try{
     await page.getByRole('link',{name:'사진 받기',exact:true}).tap();
     const d=await dl;const file=join(output,'real-structure-photo.jpg');await d.saveAs(file);
     assert.deepEqual(await readFile(file),slideBytes(1));
+    await page.evaluate(()=>{
+      window.qaFolder={picks:0,aborts:0,writes:[],finalized:[]};
+      window.showDirectoryPicker=async ()=>{
+        const q=window.qaFolder,stale=++q.picks===1;
+        return {name:stale?'이전 폴더':'새 폴더',queryPermission:async()=> 'granted',getFileHandle:async name=>({createWritable:async()=>({
+          write:async blob=>q.writes.push({name,stale,bytes:[...new Uint8Array(await blob.arrayBuffer())]}),
+          close:async()=>{if(stale)throw new DOMException('An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.','InvalidStateError');q.finalized.push(name)},
+          abort:async()=>q.aborts++
+        })})};
+      };
+    });
+    await page.getByRole('button',{name:'저장 위치 변경',exact:true}).tap();
+    await page.locator('[data-a="folder"]').tap();
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    const unintended=[];page.on('download',d=>unintended.push(d));
+    await visible.tap();
+    await page.getByText('화면 미디어 저장 실패',{exact:true}).waitFor();
+    assert.match(await page.getByRole('status').innerText(),/저장 확정: 저장 폴더를 다시 선택/);
+    await page.getByRole('link',{name:'사진 받기',exact:true}).waitFor();
+    await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).tap();
+    await page.getByText('1개 파일 저장 완료',{exact:true}).waitFor();
+    const q=await page.evaluate(()=>window.qaFolder);
+    assert.deepEqual([q.picks,q.aborts,q.finalized.length,q.writes.length],[2,1,1,2]);
+    assert.deepEqual(Buffer.from(q.writes[1].bytes),slideBytes(1));assert.equal(unintended.length,0);
+
   }
-  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
+  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
   await ctx.close();
  }
  console.log(JSON.stringify({measures,output}));
