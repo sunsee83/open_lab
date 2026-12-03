@@ -104,7 +104,7 @@ test('compact photo save is the rightmost action in markup and is keyboard-last 
   const h=make();
   h.a.setCurrent({code:'A',username:'owner',type:'photo'});
   const html=h.a.contentCompactHtml();
-  assert.deepEqual([...html.matchAll(/<button[^>]*data-a="([^"]+)"/g)].map(x=>x[1]).slice(1,5),['media','detail','global','photo']);
+  assert.deepEqual([...html.matchAll(/<button[^>]*data-a="([^"]+)"/g)].map(x=>x[1]).slice(1,6),['media','photo','storage','detail','global']);
 });
 
 function slides(){return {code:'A',type:'carousel',username:'owner',children:[0,1,2,3,4].map((i)=>({display_url:'https://fixture.invalid/'+i+'.jpg'}))}}
