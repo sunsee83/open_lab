@@ -9,11 +9,15 @@ import {chromium as pw} from 'playwright-core';
 const f=(name)=>fileURLToPath(new URL('../'+name,import.meta.url));
 const body=await readFile(f('bookmarklets/instagram/current.js'));
 const image=await readFile(f('tests/fixtures/instagram-ri/image.jpg'));
+const reelFixture=await readFile(f('tests/fixtures/instagram-ri/reel.mp4'));
+const audioFixture=await readFile(f('tests/fixtures/instagram-ri/reel-audio.m4a'));
 const slideBytes=i=>Buffer.concat([image.subarray(0,2),Buffer.from([0xff,0xfe,0,3,i]),image.subarray(2)]);
 const host=createServer((req,res)=>{
  if(req.url==='/current.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end(body);}
  if(req.url==='/image.jpg'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(image);}
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+ if(req.url.startsWith('/p/NATIVE/?'))return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}.root{position:relative;width:100%;height:270px}.scroller{display:block;overflow:auto;width:100%;height:250px}ul{display:flex;list-style:none;padding:0;margin:0}li{flex:0 0 100%;height:250px}li img{width:100%;height:250px}.prev,.next{position:absolute;top:104px}.prev{left:12px}.next{right:12px}</style><main><div class="root"><div class="scroller" role="presentation"><ul>'+[1,2,3].map(i=>'<li><img alt="현재 게시물 사진 '+i+'" src="https://scontent.qa.cdninstagram.com/'+i+'.jpg"></li>').join('')+'</ul></div><button class="prev" aria-label="Go back">‹</button><button class="next" aria-label="Next">›</button></div></main><script>let i=Number(new URLSearchParams(location.search).get("img_index")||1);const sc=document.querySelector(".scroller"),p=document.querySelector(".prev"),n=document.querySelector(".next");const go=(j)=>{i=j;sc.scrollLeft=sc.clientWidth*(i-1);history.replaceState(null,"","?img_index="+i);p.hidden=i===1;n.hidden=i===3};p.onclick=()=>go(i-1);n.onclick=()=>go(i+1);go(i);</script><script src="/current.js"></script>');
+ if(req.url==='/sample/reel/R/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}video{width:100%;height:490px;background:#111}aside{position:fixed;right:10px;bottom:86px}button{width:44px;height:44px}</style><main><video controls></video><aside><button aria-label="Share">S</button></aside></main><script src="/current.js"></script>');
  if(req.url==='/sample/p/DOM/'){
   return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}main{padding:15px}.slides{display:flex;overflow:auto;width:100%;height:280px}.slides img{flex:0 0 100%;width:100%;height:280px}.other img{width:100%;height:240px}</style><main><div class="slides" role="presentation"><img alt="현재 사진" src="https://scontent.qa.cdninstagram.com/1.jpg"><img alt="다음 사진" src="https://scontent.qa.cdninstagram.com/2.jpg"></div><a class="other" href="/sample/p/OTHER/"><img alt="추천 게시물" src="https://scontent.qa.cdninstagram.com/3.jpg"></a></main><script src="/current.js"></script>');
  }
@@ -33,14 +37,16 @@ try{
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===url&&u.pathname==='/graphql/query/'){
-       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='DOM')return route.fulfill({status:403,body:'not available'});
+       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='DOM'||post==='NATIVE')return route.fulfill({status:403,body:'not available'});if(post==='R')return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
        return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,user:{username:'sample'},carousel_media:[1,2,3,4,5].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
     }
     if(u.hostname==='qa.invalid'||u.hostname==='scontent.qa.cdninstagram.com'){
+      if(u.pathname==='/reel.m4a')return route.fulfill({status:200,contentType:'audio/mp4',headers:{'access-control-allow-origin':'*'},body:audioFixture});
+      if(u.pathname==='/reel.mp4')return route.fulfill({status:200,contentType:'video/mp4',headers:{'access-control-allow-origin':'*'},body:reelFixture});
       if(failed&&u.pathname==='/5.jpg')return route.fulfill({status:404,headers:{'access-control-allow-origin':'*'},body:'not found'});
       return route.fulfill({status:200,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:slideBytes(Number(u.pathname.slice(1).split('.')[0]))});
     }
-    if(u.origin===url){const fixture=await fetch(local+u.pathname);return route.fulfill({status:fixture.status,contentType:fixture.headers.get('content-type'),body:Buffer.from(await fixture.arrayBuffer())})}
+    if(u.origin===url){const fixture=await fetch(local+u.pathname+u.search);return route.fulfill({status:fixture.status,contentType:fixture.headers.get('content-type'),body:Buffer.from(await fixture.arrayBuffer())})}
     return route.abort();
   });
   const box=page.locator('#ri98-sheet');
@@ -52,14 +58,14 @@ try{
   await page.getByRole('button',{name:'사진 골라 저장',exact:true}).waitFor();
   if(w===390)await page.screenshot({path:join(output,'첫화면_390.png')});const compact=await box.evaluate(analyze);assert.equal(compact.width,w);assert.equal(compact.left,8);assert.equal(w-compact.right,8);assert.ok(compact.bar-compact.bottom>=8);assert.equal(compact.overflow,false);
   const main=page.getByRole('button',{name:'사진 골라 저장',exact:true});
-  const pos=await main.boundingBox(),other=await page.getByRole('button',{name:'저장 옵션',exact:true}).boundingBox();assert.ok(pos.height>=44&&pos.width>=44&&pos.x>other.x+other.width);
+  const pos=await main.boundingBox(),other=await page.getByRole('button',{name:'전체 저장',exact:true}).boundingBox();assert.ok(pos.height>=44&&pos.width>=44&&pos.x>other.x+other.width);
   await page.getByRole('button',{name:'게시물 정보',exact:true}).tap();
   await page.getByRole('heading',{name:'게시물 정보',exact:true}).waitFor();
   if(w===390)await page.screenshot({path:join(output,'상세_390.png')});const detail=await box.evaluate(analyze);for(const k of ['left','right','bottom'])assert.equal(detail[k],compact[k],k);
   assert.equal(detail.overflow,false);
   await page.getByRole('button',{name:'뒤로',exact:true}).tap();
   await page.getByRole('button',{name:'저장 위치 변경',exact:true}).tap();
-  await page.getByRole('heading',{name:'저장 방식',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'저장 위치',exact:true}).waitFor();
   await page.getByRole('button',{name:'뒤로',exact:true}).tap();
   await page.getByRole('heading',{name:'게시물 저장',exact:true}).waitFor();
   await main.tap();
@@ -111,7 +117,6 @@ try{
   }
   if(w===430){
     await page.getByRole('button',{name:'뒤로',exact:true}).tap();
-    await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
     const whole=[];page.on('download',d=>whole.push(d));
     await page.getByRole('button',{name:'전체 저장',exact:true}).tap();
     await page.getByText('슬라이드 5개 다운로드 요청',{exact:true}).waitFor();
@@ -124,6 +129,7 @@ try{
        const filename=join(output,'whole-'+i+'.jpg');await d.saveAs(filename);assert.deepEqual(await readFile(filename),slideBytes(slot));
     }
     const wholeZip=page.waitForEvent('download'); await page.getByRole('link',{name:'5개 한 번에 받기 (ZIP)',exact:true}).tap(); await (await wholeZip).saveAs(join(output,'whole.zip'));
+    await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
     const single=page.waitForEvent('download');await page.locator('[data-a="slide-2"]').tap();
     assert.ok((await single).suggestedFilename().endsWith('_03.jpg'));
   }
@@ -149,7 +155,7 @@ try{
   if(w===390){
     await page.goto(url+'/sample/p/DOM/');
     await launch.tap();
-    const visible=page.getByRole('button',{name:'화면에 보이는 파일 저장',exact:true});
+    const visible=page.getByRole('button',{name:'화면 파일 저장',exact:true});
     await visible.waitFor();await visible.tap();
     await page.getByText('화면에 보이는 파일 다운로드 요청',{exact:true}).waitFor();
     const dl=page.waitForEvent('download');
@@ -212,7 +218,42 @@ try{
 
 
   }
-  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,earlyFolderFailureRecoveredFiles:w===390?5:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
+  if(w===360){
+    await page.goto(url+'/p/NATIVE/?img_index=2');
+    await launch.tap();
+    await page.getByRole('button',{name:'전체 저장',exact:true}).tap();
+    await page.getByText('화면에서 확인한 3개 다운로드 요청',{exact:true}).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('img_index'),'2','restore the original slide');
+    const d=page.waitForEvent('download');await page.getByRole('link',{name:'3개 한 번에 받기 (ZIP)',exact:true}).tap();
+    await (await d).saveAs(join(output,'native-whole.zip'));
+  }
+  if(w===430||w===320){
+    await page.goto(url+'/sample/reel/R/');
+    const reel=page.getByRole('button',{name:'릴스 저장 도구 열기'});
+    await reel.waitFor();
+    const r=await reel.boundingBox(),native=await page.getByRole('button',{name:'Share'}).boundingBox();
+    assert.ok(r.x+r.width+3<native.x);
+    await reel.tap();
+    await page.getByRole('heading',{name:'릴스 저장',exact:true}).waitFor();
+    const dl=page.waitForEvent('download');await page.getByRole('button',{name:'릴스 저장',exact:true}).tap();
+    const received=await dl;const file=join(output,'reel.mp4');await received.saveAs(file);assert.deepEqual(await readFile(file),reelFixture);
+    await page.getByRole('button',{name:'음원·표지',exact:true}).tap();
+    for(const name of ['영상 저장','음원 저장','표지 저장','3종 저장']){const item=page.getByRole('button',{name,exact:true});await item.waitFor();const dims=await item.evaluate(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,client:e.clientHeight,scroll:e.scrollHeight,wrap:getComputedStyle(e).whiteSpace}));assert.ok(dims.h>=44&&dims.w>=72&&dims.scroll<=dims.client+1&&dims.wrap==='nowrap',name+' '+JSON.stringify(dims))}
+    if(w===430){
+      const dlAudio=page.waitForEvent('download');await page.getByRole('button',{name:'음원 저장',exact:true}).tap();
+      const audio=join(output,'reel.m4a');await (await dlAudio).saveAs(audio);assert.deepEqual(await readFile(audio),audioFixture);
+      const dlCover=page.waitForEvent('download');await page.getByRole('button',{name:'표지 저장',exact:true}).tap();
+      const cover=join(output,'reel-cover.jpg');await (await dlCover).saveAs(cover);assert.deepEqual(await readFile(cover),slideBytes(1));
+      const triple=[];page.on('download',d=>triple.push(d));await page.getByRole('button',{name:'3종 저장',exact:true}).tap();
+      await page.getByText('3개 다운로드 요청',{exact:true}).waitFor();
+      for(let i=0;i<24&&triple.length<3;i++)await new Promise(r=>setTimeout(r,75));
+      assert.deepEqual(triple.map(d=>d.suggestedFilename().split('.').pop()).sort(),['jpg','m4a','mp4']);
+    }
+    await page.screenshot({path:join(output,'릴스_저장옵션_'+w+'.png')});
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    await page.getByRole('heading',{name:'릴스 저장',exact:true}).waitFor();
+  }
+  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,earlyFolderFailureRecoveredFiles:w===390?5:null,nativeWhole:w===360?3:null,profileReel:w===430||w===320?true:null,reelAudioCoverBundle:w===430?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
   await ctx.close();
  }
  console.log(JSON.stringify({measures,output}));
