@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import chromium from '@sparticuz/chromium';
 import {chromium as pw} from 'playwright-core';
 const f=(name)=>fileURLToPath(new URL('../'+name,import.meta.url));
-const body=await readFile(f('bookmarklets/instagram/current.js'));
+const body=await readFile(process.env.IG_QA_BODY||f('bookmarklets/instagram/current.js'));
 const image=await readFile(f('tests/fixtures/instagram-ri/image.jpg'));
 const reelFixture=await readFile(f('tests/fixtures/instagram-ri/reel.mp4'));
 const audioFixture=await readFile(f('tests/fixtures/instagram-ri/reel-audio.m4a'));
@@ -16,7 +16,8 @@ const host=createServer((req,res)=>{
  if(req.url==='/current.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end(body);}
  if(req.url==='/image.jpg'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(image);}
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
- if(req.url.startsWith('/p/NATIVE/?'))return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}.root{position:relative;width:100%;height:270px}.scroller{display:block;overflow:auto;width:100%;height:250px}ul{display:flex;list-style:none;padding:0;margin:0}li{flex:0 0 100%;height:250px}li img{width:100%;height:250px}.prev,.next{position:absolute;top:104px}.prev{left:12px}.next{right:12px}</style><main><div class="root"><div class="scroller" role="presentation"><ul>'+[1,2,3].map(i=>'<li><img alt="현재 게시물 사진 '+i+'" src="https://scontent.qa.cdninstagram.com/'+i+'.jpg"></li>').join('')+'</ul></div><button class="prev" aria-label="Go back">‹</button><button class="next" aria-label="Next">›</button></div></main><script>let i=Number(new URLSearchParams(location.search).get("img_index")||1);const sc=document.querySelector(".scroller"),p=document.querySelector(".prev"),n=document.querySelector(".next");const go=(j)=>{i=j;sc.scrollLeft=sc.clientWidth*(i-1);history.replaceState(null,"","?img_index="+i);p.hidden=i===1;n.hidden=i===3};p.onclick=()=>go(i-1);n.onclick=()=>go(i+1);go(i);</script><script src="/current.js"></script>');
+ if(/^\/p\/(NATIVE|TRUNCATED|SHORT)\/\?/.test(req.url))return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}.root{position:relative;width:100%;height:270px}.scroller{display:block;overflow:auto;width:100%;height:250px}ul{display:flex;list-style:none;padding:0;margin:0}li{flex:0 0 100%;height:250px}li img{width:100%;height:250px}.prev,.next{position:absolute;top:104px}.prev{left:12px}.next{right:12px}</style><main><div class="root"><div class="scroller" role="presentation"><ul>'+[1,2,3].map(i=>'<li><img alt="현재 게시물 사진 '+i+'" src="https://scontent.qa.cdninstagram.com/'+i+'.jpg"></li>').join('')+'</ul></div><button class="prev" aria-label="Go back">‹</button><button class="next" aria-label="Next">›</button></div></main><script>let i=Number(new URLSearchParams(location.search).get("img_index")||1);const sc=document.querySelector(".scroller"),p=document.querySelector(".prev"),n=document.querySelector(".next");const go=(j)=>{i=j;sc.scrollLeft=sc.clientWidth*(i-1);history.replaceState(null,"","?img_index="+i);p.hidden=i===1;n.hidden=i===3||(location.pathname.includes("SHORT")&&i===2)};p.onclick=()=>go(i-1);n.onclick=()=>go(i+1);go(i);</script><script src="/current.js"></script>');
+ if(req.url==='/reels/')return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}section{position:absolute;inset:85px 0 auto;min-height:420px}video{width:100%;height:410px;background:#444}#near{top:-510px}#near video{height:670px}</style><main><section id="near"><a href="/sample/reel/Rwrong/">다른 릴스</a><video></video></section><section id="active"><a href="/sample/reel/R/">보고 있는 릴스</a><video></video></section></main><script src="/current.js"></script>`);
  if(req.url==='/sample/reel/R/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}video{width:100%;height:490px;background:#111}aside{position:fixed;right:10px;bottom:86px}button{width:44px;height:44px}</style><main><video controls></video><aside><button aria-label="Share">S</button></aside></main><script src="/current.js"></script>');
  if(req.url==='/sample/p/DOM/'){
   return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}main{padding:15px}.slides{display:flex;overflow:auto;width:100%;height:280px}.slides img{flex:0 0 100%;width:100%;height:280px}.other img{width:100%;height:240px}</style><main><div class="slides" role="presentation"><img alt="현재 사진" src="https://scontent.qa.cdninstagram.com/1.jpg"><img alt="다음 사진" src="https://scontent.qa.cdninstagram.com/2.jpg"></div><a class="other" href="/sample/p/OTHER/"><img alt="추천 게시물" src="https://scontent.qa.cdninstagram.com/3.jpg"></a></main><script src="/current.js"></script>');
@@ -30,14 +31,14 @@ const output=await mkdtemp(join(tmpdir(),'instagram-mobile-qa-'));
 function analyze(e){const p=e.getBoundingClientRect(),b=e.ownerDocument.querySelector('nav').getBoundingClientRect();return {left:Math.round(p.left),right:Math.round(p.right),bottom:Math.round(p.bottom),bar:Math.round(b.top),height:Math.round(p.height),width:e.ownerDocument.defaultView.innerWidth,overflow:e.scrollWidth>e.clientWidth+1};}
 const measures=[];
 try{
- for(const w of [320,360,390,430]){
+ for(const w of (process.env.IG_QA_WIDTHS||'320,360,390,430').split(',').map(Number)){
   const ctx=await browser.newContext({viewport:{width:w,height:w>360?844:740},deviceScaleFactor:1,isMobile:true,hasTouch:true,locale:'ko-KR',acceptDownloads:true});
   const page=await ctx.newPage();await page.addInitScript(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(window.__qaBlockAuto&&this.download)return;return click.call(this)}});page.on('pageerror',e=>console.error('page',e));let failed=false;
   page.setDefaultTimeout(4500);
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===url&&u.pathname==='/graphql/query/'){
-       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='DOM'||post==='NATIVE')return route.fulfill({status:403,body:'not available'});if(post==='R')return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
+       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
        return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,user:{username:'sample'},carousel_media:[1,2,3,4,5].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
     }
     if(u.hostname==='qa.invalid'||u.hostname==='scontent.qa.cdninstagram.com'){
@@ -155,7 +156,7 @@ try{
   if(w===390){
     await page.goto(url+'/sample/p/DOM/');
     await launch.tap();
-    const visible=page.getByRole('button',{name:'화면 파일 저장',exact:true});
+    const visible=page.getByRole('button',{name:'현재 사진 저장',exact:true});
     await visible.waitFor();await visible.tap();
     await page.getByText('화면에 보이는 파일 다운로드 요청',{exact:true}).waitFor();
     const dl=page.waitForEvent('download');
@@ -226,6 +227,22 @@ try{
     assert.equal(new URL(page.url()).searchParams.get('img_index'),'2','restore the original slide');
     const d=page.waitForEvent('download');await page.getByRole('link',{name:'3개 한 번에 받기 (ZIP)',exact:true}).tap();
     await (await d).saveAs(join(output,'native-whole.zip'));
+    await page.goto(url+'/p/TRUNCATED/?img_index=2');
+    await launch.tap();
+    await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
+    await page.getByRole('button',{name:'전체 저장',exact:true}).tap();
+    await page.getByText('화면에서 확인한 3개 다운로드 요청',{exact:true}).waitFor();
+    const zip=page.waitForEvent('download');await page.getByRole('link',{name:'3개 한 번에 받기 (ZIP)',exact:true}).tap();
+    await (await zip).saveAs(join(output,'truncated-metadata.zip'));
+    await page.goto(url+'/p/SHORT/?img_index=1');
+    await launch.tap();
+    const bad=[];const record=d=>bad.push(d);page.on('download',record);
+    await page.getByRole('button',{name:'전체 저장',exact:true}).tap();
+    await page.getByText('전체 저장을 마치지 못했어요.',{exact:true}).waitFor();
+    await page.getByRole('status').getByText(/뒤에 남은 항목/).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('img_index'),'1');
+    assert.equal(bad.length,0,'a missing next button mid-carousel must not start a partial download');
+    page.off('download',record);
   }
   if(w===430||w===320){
     await page.goto(url+'/sample/reel/R/');
@@ -250,6 +267,20 @@ try{
       assert.deepEqual(triple.map(d=>d.suggestedFilename().split('.').pop()).sort(),['jpg','m4a','mp4']);
     }
     await page.screenshot({path:join(output,'릴스_저장옵션_'+w+'.png')});
+    if(w===430){
+      await page.goto(url+'/reels/');
+      await reel.tap();
+      const saved=page.waitForEvent('download');
+      await page.getByRole('button',{name:'릴스 저장',exact:true}).tap();
+      assert.ok((await saved).suggestedFilename().includes('_R.mp4'),'select the centered Reel, not the taller adjacent Reel');
+      await page.locator('#near').evaluate(e=>e.style.top='220px');
+      await page.evaluate(()=>dispatchEvent(new Event('scroll')));
+      await page.getByRole('button',{name:'저장할 릴스 없음',exact:true}).waitFor();
+      assert.equal(await page.getByRole('button',{name:'저장할 릴스 없음',exact:true}).isDisabled(),true);
+      await page.goto(url+'/sample/reel/R/');
+      await reel.tap();
+      await page.getByRole('button',{name:'음원·표지',exact:true}).tap();
+    }
     await page.getByRole('button',{name:'뒤로',exact:true}).tap();
     await page.getByRole('heading',{name:'릴스 저장',exact:true}).waitFor();
   }

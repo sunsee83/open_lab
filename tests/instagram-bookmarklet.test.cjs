@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'../bookmarklets/instagram');
-const source=fs.readFileSync(path.join(root,'current.js'),'utf8');
+const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
 const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination'];
@@ -183,4 +183,11 @@ test('no folder connected: the chosen photo remains ready and must not be sent t
  await assert.rejects(h.a.saveBlob(new Blob(['photo']),'a.jpg',d,'A'),e=>e.name==='NotFoundError'&&e.stage==='폴더 연결 확인');
  assert.match(h.a.preparedHtml(),/폴더에 저장하지 못한 파일/);
  assert.match(h.a.folderRepairHtml(),/폴더 다시 선택하고 저장/);
+});
+
+test('incomplete carousel metadata cannot be saved as the entire post',async()=>{
+ const h=make(async()=>jpegFixture(),{riSaveMode:'prompt'}),m={...slides(),item:{carousel_media_count:7}};
+ h.context.showDirectoryPicker=async()=>({getFileHandle:async()=>({createWritable:async()=>({write:async()=>{},close:async()=>{}})})});
+ await assert.rejects(h.a.saveCarousel(m),/전체 목록을 받지 못했어요/);
+ assert.equal(h.calls(),0);
 });
