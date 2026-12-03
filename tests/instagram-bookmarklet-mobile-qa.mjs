@@ -174,15 +174,24 @@ try{
     await visible.tap();
     await page.getByText('화면 미디어 저장 실패',{exact:true}).waitFor();
     assert.match(await page.getByRole('status').innerText(),/저장 확정: 저장 폴더를 다시 선택/);
-    await page.getByRole('link',{name:'사진 받기',exact:true}).waitFor();
+    await page.getByRole('link',{name:'화면 사진 2 받기',exact:true}).waitFor();
+    await page.locator('.slides').evaluate(el=>el.scrollLeft=el.clientWidth);
     await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).tap();
     await page.getByText('1개 파일 저장 완료',{exact:true}).waitFor();
     const q=await page.evaluate(()=>window.qaFolder);
     assert.deepEqual([q.picks,q.aborts,q.finalized.length,q.writes.length],[2,1,1,2]);
     assert.deepEqual(Buffer.from(q.writes[1].bytes),slideBytes(1));assert.equal(unintended.length,0);
+    await visible.tap();
+    await page.getByText('화면에 보이는 파일 저장 완료',{exact:true}).waitFor();
+    const saved=await page.evaluate(()=>window.qaFolder);
+    assert.equal(saved.finalized.length,2);assert.equal(new Set(saved.finalized).size,2,'distinct visible slides must never overwrite each other');
+    assert.equal(saved.writes[0].name,saved.writes[1].name,'a folder retry must retain the original filename');
+    assert.deepEqual(Buffer.from(saved.writes[1].bytes),slideBytes(1));
+    assert.deepEqual(Buffer.from(saved.writes[2].bytes),slideBytes(2));assert.equal(unintended.length,0);
+
 
   }
-  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
+  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
   await ctx.close();
  }
  console.log(JSON.stringify({measures,output}));
