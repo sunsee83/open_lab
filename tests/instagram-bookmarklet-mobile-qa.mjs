@@ -188,10 +188,31 @@ try{
     assert.equal(saved.writes[0].name,saved.writes[1].name,'a folder retry must retain the original filename');
     assert.deepEqual(Buffer.from(saved.writes[1].bytes),slideBytes(1));
     assert.deepEqual(Buffer.from(saved.writes[2].bytes),slideBytes(2));assert.equal(unintended.length,0);
+    await page.addInitScript(()=>{window.showDirectoryPicker=()=>navigator.storage.getDirectory()});
+    await page.goto(url+'/p/OPFS/');
+    // The old fake handle cannot survive navigation; saved mode is still "folder".
+    const auto=[];page.on('download',d=>auto.push(d));
+    await launch.tap();
+    await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
+    await page.getByRole('button',{name:'전체 저장',exact:true}).tap();
+    await page.getByText('슬라이드 저장 실패',{exact:true}).waitFor();
+    assert.match(await page.getByRole('status').innerText(),/폴더 연결 확인/);
+    assert.equal(await page.locator('[aria-label="파일 다시 받기"] a').count(),5);
+    await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).tap();
+    await page.getByText('5개 파일 저장 완료',{exact:true}).waitFor();
+    const files=await page.evaluate(async()=>{
+      const dir=await navigator.storage.getDirectory();const out=[];
+      for await(const [name,h] of dir.entries()){const file=await h.getFile();out.push({name,bytes:[...new Uint8Array(await file.arrayBuffer())]})}
+      return out.sort((a,b)=>a.name.localeCompare(b.name));
+    });
+    assert.equal(files.length,5);
+    for(let i=0;i<5;i++){assert.ok(files[i].name.endsWith('_0'+(i+1)+'.jpg'));assert.deepEqual(Buffer.from(files[i].bytes),slideBytes(i+1))}
+    assert.equal(auto.length,0);
+
 
 
   }
-  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
+  measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,earlyFolderFailureRecoveredFiles:w===390?5:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
   await ctx.close();
  }
  console.log(JSON.stringify({measures,output}));

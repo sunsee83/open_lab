@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -175,4 +175,12 @@ test('cancelled folder file write does not generate a pending retry',async()=>{
  const handle={getFileHandle:async()=>{throw new DOMException('cancelled','AbortError')}};
  await assert.rejects(h.a.saveBlob(new Blob(['x']),'post_03.jpg',{kind:'folder',handle,label:'folder'},'A'),e=>e.name==='AbortError');
  assert.equal(h.a.preparedHtml(),'');assert.equal(h.a.folderRepairHtml(),'');
+});
+
+test('no folder connected: the chosen photo remains ready and must not be sent to another location',async()=>{
+ const h=make(undefined,{riSaveMode:'folder'}),d=await h.a.destination('a.jpg');
+ assert.equal(d.kind,'folder-unavailable');
+ await assert.rejects(h.a.saveBlob(new Blob(['photo']),'a.jpg',d,'A'),e=>e.name==='NotFoundError'&&e.stage==='폴더 연결 확인');
+ assert.match(h.a.preparedHtml(),/폴더에 저장하지 못한 파일/);
+ assert.match(h.a.folderRepairHtml(),/폴더 다시 선택하고 저장/);
 });
