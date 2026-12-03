@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -69,7 +69,7 @@ test('analysis extracts evidence, not invented video structure',()=>{const h=mak
 test('external and malformed hrefs do not become media IDs',()=>{const h=make();assert.equal(h.a.parseHref('https://evil.example/p/A/'),null);assert.equal(h.a.parseHref('/p/A/').code,'A');assert.equal(h.a.parseHref('/p/A/extra'),null)});
 
 function loaderHarness(){const h=make(),listeners=new Map(),nodes=new Map(),scripts=[];let popupURL;const popup={closed:false,close(){this.closed=true}};h.context.alert=()=>{};h.context.addEventListener=(k,fn)=>listeners.set(k,fn);h.context.removeEventListener=k=>listeners.delete(k);h.context.window.open=u=>{popupURL=u;return popup};h.context.document.getElementById=id=>nodes.get(id)||null;h.context.document.createElement=tag=>({tag,style:{setProperty(){}},remove(){},set id(v){this._id=v;nodes.set(v,this)},get id(){return this._id}});h.context.document.documentElement={appendChild:n=>{if(n.tag==='script')scripts.push(n)}};h.a.installLoader('https://raw.githack.com/owner/repo/ref/bridge.svg',false);return {...h,listeners,popup,scripts,getToken:()=>new URL(popupURL).hash.slice(1)}}
-test('loader rejects forged origin/source and keeps cache until ready',async()=>{const h=loaderHarness(),work=h.context.window.__RI_LOADER_REFRESH();const token=h.getToken(),data={type:'RI_STABLE_CODE',target:'current.js',token,sha:'a'.repeat(40),code:source};const on=h.listeners.get('message');on({origin:'https://evil.example',source:h.popup,data});on({origin:'https://raw.githack.com',source:{},data});assert.equal(h.scripts.length,0);on({origin:'https://raw.githack.com',source:h.popup,data});await turn();assert.equal(h.scripts.length,1);assert.equal(h.store.has('__RI_STABLE_BODY'),false);h.context.window.__RI_ACTIVE={ready:true,version:'0.9.9'};h.scripts[0].onload();await work;assert.equal(h.store.get('__RI_STABLE_BODY'),source)});
+test('loader rejects forged origin/source and keeps cache until ready',async()=>{const h=loaderHarness(),work=h.context.window.__RI_LOADER_REFRESH();const token=h.getToken(),data={type:'RI_STABLE_CODE',target:'current.js',token,sha:'a'.repeat(40),code:source};const on=h.listeners.get('message');on({origin:'https://evil.example',source:h.popup,data});on({origin:'https://raw.githack.com',source:{},data});assert.equal(h.scripts.length,0);on({origin:'https://raw.githack.com',source:h.popup,data});await turn();assert.equal(h.scripts.length,1);assert.equal(h.store.has('__RI_STABLE_BODY'),false);h.context.window.__RI_ACTIVE={ready:true,version:source.match(/\bV\s*=\s*['"](\d+\.\d+\.\d+)['"]/)[1]};h.scripts[0].onload();await work;assert.equal(h.store.get('__RI_STABLE_BODY'),source)});
 test('loader runtime failure never caches broken code',async()=>{const h=loaderHarness(),work=h.context.window.__RI_LOADER_REFRESH();h.listeners.get('message')({origin:'https://raw.githack.com',source:h.popup,data:{type:'RI_STABLE_CODE',target:'current.js',token:h.getToken(),sha:'a'.repeat(40),code:source}});await turn();h.scripts[0].onload();await work;assert.equal(h.store.has('__RI_STABLE_BODY'),false)});
 test('legacy cache cannot contribute to current snapshots',()=>{const h=make();h.a.metricStore.A={shortcode:'A',views:9000,likes:123,history:[{t:1,v:9000}]};h.a.persistMetric({shortcode:'A',source:'native',nativeAt:h.context.Date.now(),likes:12});assert.equal(h.a.metricStore.A.views,undefined);assert.equal(h.a.metricStore.A.history.length,0);assert.equal(h.a.metricStore.A.schema,2)});
 test('caption text saying likes is not counted as native likes',()=>{const h=make();const r=h.a.nativeMetrics(nativeRoot('좋아요 500개에 도전해요'));assert.equal(r.likes,undefined)});
@@ -84,3 +84,71 @@ function bridgeHarness(origin='https://www.instagram.com'){
 }
 test('bridge uses an exact target origin and ignores foreign input',async()=>{const b=bridgeHarness();assert.equal(b.messages[0].m.type,'RI_RESEARCH_READY');assert.equal(b.messages[0].to,'https://www.instagram.com');const on=b.listeners.get('message'),data={type:'RI_RESEARCH_INPUT',token:b.token,kind:'stt',blob:new Blob(['audio']),mediaType:'video'};await on({source:b.opener,origin:'https://evil.example',data});assert.equal(b.messages.length,1);await on({source:{},origin:'https://www.instagram.com',data});assert.equal(b.messages.length,1);await on({source:b.opener,origin:'https://www.instagram.com',data});assert.equal(b.messages.at(-1).m.type,'RI_RESEARCH_ERROR');assert.match(b.messages.at(-1).m.error,/audio fixture/)});
 test('bridge refuses an unapproved parent origin',()=>{const b=bridgeHarness('https://evil.example');assert.equal(b.messages.length,0);assert.equal(b.listeners.size,0)});
+
+test('test JPEG and reel are saved byte-for-byte to a writable file',async t=>{
+ const image=fs.readFileSync(path.join(__dirname,'fixtures/instagram-ri/image.jpg'));
+ const video=fs.readFileSync(path.join(__dirname,'fixtures/instagram-ri/reel.mp4'));
+ const h=make(async url=>({ok:true,status:200,headers:new Headers(),blob:async()=>String(url).endsWith('.mp4')?new Blob([video],{type:'video/mp4'}):new Blob([image],{type:'image/jpeg'})}));
+ const out=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ri-save-'));t.after(()=>fs.rmSync(out,{recursive:true,force:true}));
+ for(const [kind,run,expected,mime] of [
+  ['photo',d=>h.a.savePhoto({code:'A',item:{display_url:'https://fixture.invalid/image.jpg'}},d),image,'jpg'],
+  ['video',d=>h.a.saveVideo({code:'A',item:media()},d),video,'mp4']
+ ]){
+  const filePath=path.join(out,kind+'.'+mime);
+  await run({kind:'file',label:'test folder',handle:{name:kind+'.'+mime,createWritable:async()=>({write:async blob=>fs.writeFileSync(filePath,Buffer.from(await blob.arrayBuffer())),close:async()=>{},abort:async()=>{}})}});
+  assert.deepEqual(fs.readFileSync(filePath),expected);
+ }
+});
+
+test('compact photo save is the rightmost action in markup and is keyboard-last in its row',()=>{
+  const h=make();
+  h.a.setCurrent({code:'A',username:'owner',type:'photo'});
+  const html=h.a.contentCompactHtml();
+  assert.deepEqual([...html.matchAll(/<button[^>]*data-a="([^"]+)"/g)].map(x=>x[1]).slice(1,5),['media','detail','global','photo']);
+});
+
+function slides(){return {code:'A',type:'carousel',username:'owner',children:[0,1,2,3,4].map((i)=>({display_url:'https://fixture.invalid/'+i+'.jpg'}))}}
+function jpegFixture(){return {ok:true,status:200,headers:new Headers(),blob:async()=>new Blob([new Uint8Array([255,216,255,224])],{type:'image/jpeg'})}}
+test('pick view starts empty, exposes counts, and resets on a different post',()=>{
+ const h=make(),m=slides();h.a.setCurrent(m);h.a.setSlideSelection(m);
+ assert.match(h.a.carouselPickHtml(),/data-a="save-selected" disabled/);
+ assert.equal((h.a.carouselPickHtml().match(/aria-pressed="false"/g)||[]).length,5);
+ h.a.setSlideSelection(m,1);h.a.setSlideSelection(m,4);
+ assert.match(h.a.carouselPickHtml(),/2장 선택/);
+ assert.equal((h.a.carouselPickHtml().match(/aria-pressed="true"/g)||[]).length,2);
+ const n={...m,code:'B'};h.a.setCurrent(n);h.a.setSlideSelection(n);
+ assert.match(h.a.carouselPickHtml(),/0장 선택/);
+});
+test('chosen slide indexes are deduplicated, ordered, and fail closed if invalid',()=>{
+ const h=make();
+ assert.deepEqual(Array.from(h.a.carouselIndexes(5,[4,1,4])),[1,4]);
+ assert.throws(()=>h.a.carouselIndexes(5,[]),/선택/);
+ assert.throws(()=>h.a.carouselIndexes(5,[5]),/다시 선택/);
+});
+test('selected batch writes only chosen photos with original slide numbers',async()=>{
+ const fetched=[],written=[],h=make(async url=>{fetched.push(new URL(url).pathname);return jpegFixture()},{riSaveMode:'prompt'});
+ h.context.showDirectoryPicker=async()=>({getFileHandle:async name=>({createWritable:async()=>({write:async blob=>written.push([name,blob.size]),close:async()=>{}})})});
+ const m=slides();h.a.setCurrent(m);h.a.setSlideSelection(m,4);h.a.setSlideSelection(m,1);
+ const result=await h.a.saveSelectedCarousel();
+ assert.equal(result.done,2);
+ assert.deepEqual(fetched,['/1.jpg','/4.jpg']);
+ assert.equal(written.length,2);
+ assert.match(written[0][0],/_02\.jpg$/);
+ assert.match(written[1][0],/_05\.jpg$/);
+ assert.match(h.a.carouselPickHtml(),/0장 선택/);
+});
+test('only failed selected photos remain chosen for retry',async()=>{
+ const h=make(async url=>new URL(url).pathname==='/4.jpg'?{ok:false,status:503,headers:new Headers()}:jpegFixture(),{riSaveMode:'prompt'});
+ h.context.showDirectoryPicker=async()=>({getFileHandle:async()=>({createWritable:async()=>({write:async()=>{},close:async()=>{}})})});
+ const m=slides();h.a.setCurrent(m);h.a.setSlideSelection(m,1);h.a.setSlideSelection(m,4);
+ await assert.rejects(h.a.saveSelectedCarousel(),e=>e.name==='PartialSaveError'&&e.done===1&&e.failed===1);
+ assert.match(h.a.carouselPickHtml(),/data-a="pick-slide-1" aria-pressed="false"/);
+ assert.match(h.a.carouselPickHtml(),/data-a="pick-slide-4" aria-pressed="true"/);
+});
+test('changing post during selected fetch stops the old batch before writing',async()=>{
+ let h,writes=0;h=make(async()=>{h.context.location.pathname='/p/B/';return jpegFixture()},{riSaveMode:'prompt'});
+ h.context.showDirectoryPicker=async()=>({getFileHandle:async()=>({createWritable:async()=>({write:async()=>writes++,close:async()=>{}})})});
+ const m=slides();h.a.setCurrent(m);h.a.setSlideSelection(m,1);
+ await assert.rejects(h.a.saveSelectedCarousel(),e=>e.name==='AbortError');
+ assert.equal(writes,0);
+});
