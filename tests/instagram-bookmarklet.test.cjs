@@ -8,7 +8,7 @@ const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
 const names=["metricFromItem","persistMetric","deriveMetric","mergeNative","resolve","resolveCurrent","destroy","savePhoto","saveVideo","saveCarousel","scheduleEnsure","onMutations","inspectMp4","parseResearchFile","collectComments","setSlideSelection","carouselPickHtml","saveSelectedCarousel","preparedHtml","rememberDownload","clearPreparedDownloads","saveBlob","folderRepairHtml","destination","activity","infoActivities","researchActivity","activitySet","activityClear","withSave","surfaceSignature","activityHtml","storageHtml","screenMediaUrl","reelScreenMedia","prepareCarouselArchive","retryBatch","retryBatchHtml","postMaterial","postMaterialText","preparedCodes","preparedBytes","recordSave","historySummary","heldFilesHtml","folderIssueFor","reservePrepared","batchDestination","setMultiDownload","batchResultLabel","ocrPlan","matchingOcrRows","mergeOcrSlide","ocrFailedIndexes","bundleTextEntries","accountBaseline","batchRecord","pendingBatchItems","feedPostId"];
-const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
+const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
  class Clock extends Date{static now(){return now}}

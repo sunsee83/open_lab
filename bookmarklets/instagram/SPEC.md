@@ -1,4 +1,4 @@
-# Instagram RI — 기능 계약 (v0.9.41)
+# Instagram RI — 기능 계약 (v0.9.42)
 
 ## 화면과 파일
 - 리서치 모드에서는 실제 정보와 비교 가능성을 우선한다. Instagram native UI와 Grid 크기는 유지한다.
