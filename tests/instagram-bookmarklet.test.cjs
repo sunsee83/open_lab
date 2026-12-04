@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -256,4 +256,41 @@ test('reloading a limited payload does not erase a known caption',()=>{
  const h=make();h.a.captureCaption({code:'A',item:{caption:{text:'보존할 본문'}}});
  h.a.captureCaption({code:'A',item:{display_url:'https://fixture.invalid/a.jpg'}});
  assert.equal(h.a.researchStore.A.caption,'보존할 본문');
+});
+
+test('metadata and research status never replace a running or completed save',()=>{
+ const h=make();
+ h.a.activitySet('photo','running','사진 저장 중');
+ h.a.researchActivity('A','comments','running','댓글 확인 중');
+ h.a.researchActivity('A','resolve','error','게시물 정보 조회 실패');
+ assert.equal(h.a.activity.message,'사진 저장 중');
+ assert.equal(h.a.infoActivities.comments.state,'running');
+ assert.equal(h.a.infoActivities.resolve.state,'error');
+ h.a.activitySet('photo','success','사진 다운로드 요청');
+ h.a.researchActivity('A','comments','success','댓글 확인 완료');
+ assert.equal(h.a.activity.message,'사진 다운로드 요청');
+ assert.equal(h.a.infoActivities.comments.state,'success');
+ h.a.researchActivity('B','ocr','success','다른 게시물');
+ assert.equal(h.a.infoActivities.ocr,undefined);
+});
+test('save completion and cancellation after navigation cannot change the new surface status',async()=>{
+ const h=make();
+ assert.equal(h.a.surfaceSignature(),'p:A|A');
+ await h.a.withSave(async()=>{
+  h.a.activitySet('photo','running','사진 저장 중');
+  h.context.location.pathname='/p/B/';
+  h.a.activitySet('photo','success','이전 작업 완료');
+  assert.notEqual(h.a.activity.message,'이전 작업 완료');
+  h.a.activityClear();
+  assert.equal(h.a.activity.state,'running');
+ });
+ assert.equal(h.a.surfaceSignature(),'p:B|B');
+});
+test('screen save retains quality information and empty download details are omitted',()=>{
+ const h=make();
+ h.a.activitySet('visible','success','화면 파일 다운로드 요청','원본 품질 미확인');
+ assert.match(h.a.activityHtml(true,false),/원본 화질 미확인/);
+ h.a.activitySet('photo','success','사진 다운로드 요청','photo.jpg');
+ assert.doesNotMatch(h.a.activityHtml(true,false),/<small>/);
+ assert.match(h.a.storageHtml(),/data-a="folder"[^>]*disabled/);
 });
