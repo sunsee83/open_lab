@@ -66,13 +66,10 @@ try{
   await open('/p/A/');
   await button('사진 골라 저장').waitFor();
   const compact=await box.evaluate(analyze);assert.ok(!compact.overflow&&compact.bar-compact.bottom>=8);
-  await button('게시물 정보').tap();const rect=await box.boundingBox();
-  const tabs=box.getByRole('tab');for(const name of ['요약','본문','댓글','분석','저장']){
+  const tabs=box.getByRole('tab');for(const name of ['수집','정보','저장']){
    await tabs.getByText(name,{exact:true}).tap();
-   assert.deepEqual(await box.boundingBox(),rect);
    assert.ok(await box.getByRole('tabpanel').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   }
-  await button('뒤로').tap();
   if(w===320){
    await page.setViewportSize({width:320,height:560});
    await open('/p/LONG/');await button('사진 골라 저장').tap();
@@ -105,14 +102,13 @@ try{
    await page.evaluate(()=>{
     let picks=0;window.qaWrites=[];window.showDirectoryPicker=async()=>{const stale=++picks===1;return {name:'folder',queryPermission:async()=> 'granted',getFileHandle:async name=>({createWritable:async()=>({write:async b=>window.qaWrites.push({name,bytes:[...new Uint8Array(await b.arrayBuffer())]}),close:async()=>{if(stale)throw new DOMException('disk changed','InvalidStateError')},abort:async()=>{}})})}};
    });
-   await button('저장 위치 변경').tap();await box.locator('[data-a="folder"]').tap();await button('뒤로').tap();
+   await button('설정').tap();await box.locator('[data-a="folder"]').tap();await button('뒤로').tap();
    await button('현재 사진 저장').tap();await status('화면 미디어 저장 실패');
    await button('폴더 다시 선택하고 저장').tap();await status('1개 파일 저장 완료');
    const writes=await page.evaluate(()=>window.qaWrites);
    assert.equal(writes.length,2);assert.equal(writes[0].name,writes[1].name);assert.deepEqual(Buffer.from(writes[1].bytes),slideBytes(1));
-   await button('저장 위치 변경').tap();await box.locator('[data-a="default"]').tap();await button('뒤로').tap();
+   await button('설정').tap();await box.locator('[data-a="default"]').tap();await button('뒤로').tap();
    await page.goto(url+'/sample/reel/R/');await page.getByRole('button',{name:'릴스 저장 도구 열기'}).tap();
-   await button('음원·표지').tap();
    const files=[];const collect=d=>files.push(d);page.on('download',collect);await button('3종 저장').tap();await status('3개 다운로드 요청');
    for(let i=0;i<24&&files.length<3;i++)await new Promise(r=>setTimeout(r,75));
    assert.deepEqual(files.map(d=>d.suggestedFilename().split('.').pop()).sort(),['jpg','m4a','mp4']);
