@@ -227,7 +227,8 @@ try{
     await page.getByRole('link',{name:'사진 받기',exact:true}).tap();
     const d=await dl;const file=join(output,'real-structure-photo.jpg');await d.saveAs(file);
     assert.deepEqual(await readFile(file),slideBytes(1));
-    assert.equal(await box.getByRole('status').getByText(/원본|브라우저에 다운로드 요청/).count(),0,'no copy repeated below result');
+    assert.equal(await box.getByRole('status').getByText('화면 파일 · 원본 화질 미확인',{exact:true}).count(),1,'retain one quality disclosure for a screen file');
+     assert.equal(await box.getByRole('status').getByText(/브라우저에 다운로드 요청/).count(),0,'do not repeat download request text');
     assert.equal(await box.getByText(/게시물 정보를/).count(),0);
     await page.evaluate(()=>{
       window.qaFolder={picks:0,aborts:0,writes:[],finalized:[]};
