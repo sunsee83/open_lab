@@ -5,7 +5,7 @@ const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(let i=83;i<=939;i++)if(i<=99||i>=910)try{window['__RISAVE0'+i]?.destroy?.()}catch{}
+for(let i=83;i<=939;i=i===99?910:i+1)try{window['__RISAVE0'+i]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
@@ -191,12 +191,7 @@ async function runCarouselOcr(selection=null){
 }
 function ocrFailedIndexes(m){return matchingOcrRows(m,researchStore[m.code]?.ocrBatch).filter(x=>x.state==='failed').map(x=>x.index)}
 function openOcrPick(){const m=capturedModel();ocrPlan(m);ocrSelection={code:m.code,indexes:new Set()};navigateSheet('ocr-pick','panel')}
-function ocrPickHtml(){
- const m=current;if(!m||m.type!=='carousel'||ocrSelection?.code!==m.code)return headHtml('글자 인식할 항목',true)+emptyTab('게시물을 다시 확인해주세요.');
- const busy=researchBusy.has(m.code+':ocr'),selected=ocrSelection.indexes;
- const rows=slideChoiceRows(m.children,selected,busy,'ocr-pick-');
- return headHtml('글자 인식할 항목',true)+'<div class="ri98-pick-scroll">'+activityHtml(true,false,infoActivities.ocr||{state:'idle'})+'<div class="ri98-slide-grid">'+rows+'</div></div><div class="ri98-command ri98-slide-actions"><div class="ri98-pick-count"><span>'+selected.size+'개 선택</span>'+researchButton(selected.size===m.children.length?'ocr-clear':'ocr-select-all',selected.size===m.children.length?'선택 해제':'전체 선택',busy)+'</div><button class="primary" data-a="ocr-selected" '+(!selected.size||busy?'disabled':'')+'>선택 인식</button></div>';
-}
+function ocrPickHtml(){return slidePickerHtml(true)}
 function carouselOcrCard(m,r,busy){
  const complete=m.children?.length===expectedSlides(m)&&m.children?.length>0,failed=ocrFailedIndexes(m),rows=matchingOcrRows(m,r.ocrBatch);
  const actions='<div class="ri98-tab-actions">'+researchButton('ocr-all',busy?'인식 중…':'전체 글자 인식',busy||!complete)+researchButton('ocr-pick','골라서 인식',busy||!complete)+(failed.length?researchButton('ocr-retry','실패한 '+failed.length+'개 다시 인식',busy||!complete):'')+researchButton('import-ocr','결과 가져오기',busy)+'</div>';
@@ -486,7 +481,10 @@ async function repairFolder(code=currentId()?.code,detached=false){
   folderIssues.delete(code);if(detached&&currentId()?.code!==code)notify(done+'개 파일 저장 완료'+(unprepared?' · '+unprepared+'개 미수집':''));activitySet('folder-repair',unprepared?'error':'success',done+'개 파일 저장 완료',unprepared?unprepared+'개는 파일을 받아오지 못했어요. 저장되지 않은 항목을 다시 시도해주세요.':dest.label);
  }catch(e){if(e.name!=='AbortError')activitySet('folder-repair','error','폴더 저장 실패',(done?done+'개 저장됨 · ':'')+err(e));throw e}
 }
-function preparedHtml(code=currentId()?.code){if(!code||saveJob)return'';const preparedArchive=preparedArchives.get(code);const entries=[...preparedDownloads].filter(([,x])=>x.code===code),isScreen=name=>/_screen_[a-z0-9]+-r[0-9a-f]{16}\./i.test(name),count=entries.filter(([name])=>isScreen(name)).length;let n=0;const links=entries.map(([name,x])=>{const label=isScreen(name)&&count>1?'화면 '+(name.endsWith('.mp4')?'영상 ':'사진 ')+(++n)+' 받기':downloadNameLabel(name);return '<a data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(x.url)+'" title="'+esc(name)+'">'+esc(label)+'</a>'});const zip=preparedArchive?.code===code?'<a data-ri-file-code="'+esc(code)+'" class="ri98-zip-download" download="'+esc(preparedArchive.name)+'" href="'+esc(preparedArchive.url)+'">'+(preparedArchive.partial?'받아온 ':'')+preparedArchive.count+'개 한 번에 받기 (ZIP)</a>':'';const tip=entries.some(([,x])=>x.folderRetry)?'폴더 저장 실패 · 직접 받기 가능':entries.some(([,x])=>x.awaiting)?(zip?'ZIP 또는 개별 파일 받기':'준비된 파일을 눌러 받으세요.'):'다시 받기';return links.length?'<section class="ri98-download-box" aria-label="파일 다시 받기"><p>'+tip+'</p><div>'+zip+links.join('')+'</div></section>':''}
+function downloadLink(code,name,url,label,zip=false){
+ return '<a'+(zip?' class="ri98-zip-download"':'')+' data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(url)+'" title="'+esc(name)+'">'+esc(label)+'</a>';
+}
+function preparedHtml(code=currentId()?.code){if(!code||saveJob)return'';const preparedArchive=preparedArchives.get(code);const entries=[...preparedDownloads].filter(([,x])=>x.code===code),isScreen=name=>/_screen_[a-z0-9]+-r[0-9a-f]{16}\./i.test(name),count=entries.filter(([name])=>isScreen(name)).length;let n=0;const links=entries.map(([name,x])=>{const label=isScreen(name)&&count>1?'화면 '+(name.endsWith('.mp4')?'영상 ':'사진 ')+(++n)+' 받기':downloadNameLabel(name);return downloadLink(code,name,x.url,label)});const zip=preparedArchive?.code===code?downloadLink(code,preparedArchive.name,preparedArchive.url,(preparedArchive.partial?'받아온 ':'')+preparedArchive.count+'개 한 번에 받기 (ZIP)',true):'';const tip=entries.some(([,x])=>x.folderRetry)?'폴더 저장 실패 · 직접 받기 가능':entries.some(([,x])=>x.awaiting)?(zip?'ZIP 또는 개별 파일 받기':'준비된 파일을 눌러 받으세요.'):'다시 받기';return links.length?'<section class="ri98-download-box" aria-label="파일 다시 받기"><p>'+tip+'</p><div>'+zip+links.join('')+'</div></section>':''}
 async function firstFrame(url){const x=await fetchMedia(url),u=URL.createObjectURL(x.blob),v=document.createElement('video');v.setAttribute('data-ri-owned','');v.muted=true;v.playsInline=true;v.preload='auto';v.style='position:fixed;left:-9999px;top:-9999px;width:2px;height:2px';document.body.appendChild(v);function wait(event,start,ms){return new Promise((ok,no)=>{const done=e=>{clearTimeout(to);v.removeEventListener(event,good);v.removeEventListener('error',bad);e?no(e):ok()},good=()=>done(),bad=()=>done(Error('영상 프레임 로드 실패')),to=setTimeout(()=>done(Error('프레임 로드 시간초과')),ms);v.addEventListener(event,good,{once:true});v.addEventListener('error',bad,{once:true});start()})}try{await wait('loadeddata',()=>{v.src=u;v.load()},12000);live();v.pause();if(v.currentTime!==0)await wait('seeked',()=>v.currentTime=0,4000);live();if(!v.videoWidth||!v.videoHeight)throw Error('영상 크기 확인 실패');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('JPG 생성 실패')),'image/jpeg',.95))}finally{v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(u)}}
 async function model(m){live();if(m)return m;const id=currentId();if(!id?.code)throw Error('현재 콘텐츠 없음');if(current?.code===id.code&&freshModel(id.code))return current;return resolveCurrent()}
 function saveStatusAllowed(){return !saveScope||(saveScope.code===currentId()?.code&&saveScope.generation===surfaceGeneration&&saveScope.signature===surfaceSignature())}
@@ -599,16 +597,19 @@ function slideChoiceRows(children,selected,blocked,prefix){
   return '<button type="button" class="ri98-slide-choice" data-a="'+prefix+i+'" aria-pressed="'+on+'" '+(blocked?'disabled':'')+'>'+(thumb?'<img src="'+thumb+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'<span class="ri98-slide-placeholder" aria-hidden="true">'+type+'</span>')+'<span>'+(i+1)+'번 '+type+'</span><span aria-hidden="true">'+(on?'✓':'○')+'</span></button>'
  }).join('');
 }
-function carouselPickHtml(){
- const m=current,valid=m?.type==='carousel'&&m.code===slideSelection?.code;
- if(!valid)return headHtml('사진 골라 저장',true)+'<div class="ri98-choice-list">현재 게시물을 다시 확인해주세요.</div>';
- const selected=slideSelection.indexes,blocked=saveJob||activity.state==='running';
- const rows=slideChoiceRows(m.children,selected,blocked,'pick-slide-');
- const unit=(m.children||[]).some(isVideo)?'개':'장';
- return headHtml(unit==='장'?'저장할 사진 고르기':'저장할 사진·영상 고르기',true)
- +'<div class="ri98-pick-scroll">'+activityHtml()+'<p class="ri98-sheet-hint"><small class="ri98-pick-dest">저장 위치: '+esc(modeLabel())+'</small></p><div class="ri98-slide-grid">'+rows+'</div></div>'
- +'<div class="ri98-command ri98-slide-actions"><div class="ri98-pick-count"><span aria-live="polite">'+selected.size+unit+' 선택</span>'+(selected.size===(m.children||[]).length?'<button type="button" data-a="clear-pick" '+(blocked?'disabled':'')+'>선택 해제</button>':'<button type="button" data-a="select-all-pick" '+(blocked?'disabled':'')+'>전체 선택</button>'+(selected.size?'<button type="button" data-a="clear-pick" '+(blocked?'disabled':'')+' >선택 해제</button>':''))+'</div><button type="button" class="primary" data-a="save-selected" '+(!selected.size||blocked?'disabled':'')+'>'+(selected.size?selected.size+unit+' 저장':'선택 저장')+'</button></div>';
+function slidePickerHtml(ocr=false){
+ const m=currentModel(),state=ocr?ocrSelection:slideSelection;
+ if(m?.type!=='carousel'||state?.code!==m.code)return headHtml(ocr?'글자 인식할 항목':'사진 골라 저장',true)+emptyTab('게시물을 다시 확인해주세요.');
+ const {indexes:selected}=state,blocked=ocr?researchBusy.has(m.code+':ocr'):saveJob||activity.state==='running';
+ const unit=ocr||m.children.some(isVideo)?'개':'장',count=selected.size,total=m.children.length;
+ const title=ocr?'글자 인식할 항목':unit==='장'?'저장할 사진 고르기':'저장할 사진·영상 고르기';
+ const status=ocr?activityHtml(true,false,infoActivities.ocr||{state:'idle'}):activityHtml()+'<p class="ri98-sheet-hint"><small class="ri98-pick-dest">저장 위치: '+esc(modeLabel())+'</small></p>';
+ const all=count<total?researchButton(ocr?'ocr-select-all':'select-all-pick','전체 선택',blocked):'';
+ const clear=count?researchButton(ocr?'ocr-clear':'clear-pick','선택 해제',blocked):'';
+ const label=ocr?'선택 인식':count?count+unit+' 저장':'선택 저장';
+ return headHtml(title,true)+'<div class="ri98-pick-scroll">'+status+'<div class="ri98-slide-grid">'+slideChoiceRows(m.children,selected,blocked,ocr?'ocr-pick-':'pick-slide-')+'</div></div><div class="ri98-command ri98-slide-actions"><div class="ri98-pick-count"><span aria-live="polite">'+count+unit+' 선택</span>'+all+clear+'</div><button type="button" class="primary" data-a="'+(ocr?'ocr-selected':'save-selected')+'" '+(!count||blocked?'disabled':'')+'>'+label+'</button></div>';
 }
+function carouselPickHtml(){return slidePickerHtml()}
 async function saveVideoSet(m,retryRecord=null){
  m=m||capturedModel();const keys=['video','audio','image'],record=retryRecord||null,items=record?pendingBatchItems(record):null;
  const chosen=batchDestination(names(m).video);
@@ -842,7 +843,7 @@ function materialDownloadHtml(code,zipOnly=false){
  const files=[...preparedDownloads].filter(([name,x])=>x.code===code&&(/_자료(?:_일부)?\.zip$/i.test(name)||!zipOnly&&/_자료\.(txt|json)$/i.test(name)));
  const links=files.map(([name,x])=>{
   const zip=name.endsWith('.zip'),label=zip?(name.includes('_일부.zip')?'일부 자료 ZIP':'자료 ZIP'):name.endsWith('.txt')?'자료 TXT':'자료 JSON';
-  return '<a'+(zip?' class="ri98-zip-download"':'')+' data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(x.url)+'">'+label+(x.awaiting?' 받기':' 다시 받기')+'</a>';
+  return downloadLink(code,name,x.url,label+(x.awaiting?' 받기':' 다시 받기'),zip);
  }).join('');
  const repair=files.some(([,x])=>x.folderRetry)?folderRepairHtml(code):'';
  return files.length?'<section class="ri98-download-box" aria-label="수집 자료 파일">'+repair+'<div>'+links+'</div></section>':'';
@@ -918,18 +919,21 @@ async function exportBundle(){
 }
 function materialActions(id){if(!id?.code)return '';return panelCard('수집 자료','<div class="ri98-tab-actions">'+researchButton('copy-source','출처 복사')+researchButton('copy-material','자료 복사')+researchButton('export-post-txt','TXT 저장',saveJob)+researchButton('export-post-json','JSON 저장',saveJob)+researchButton('open-bundle','자료 ZIP',saveJob)+'</div>'+ (['material','bundle'].includes(activity.kind)?activityHtml(true,false):'')+materialDownloadHtml(id.code))}
 function metricTime(at){const n=Number(at);if(!Number.isFinite(n)||n<=0||n>Date.now())return '';const d=new Date(n);return [d.getMonth()+1,d.getDate()].join('/')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function metricEvidenceRow(label,value,detail){
+ return '<div><span>'+esc(label)+'</span>'+(value?'<b>'+esc(value)+'</b>':'')+'<small>'+esc(detail)+'</small></div>';
+}
 function metricEvidenceHtml(rec){
  if(rec?.schema!==2)return '';
  const d=deriveMetric(rec),rows=[];
  for(const [key,label] of metricDefs.slice(0,4)){
   if(scalarNum(rec[key])===undefined)continue;
   const obs=metricObservation(rec,key),when=metricTime(obs?.at);
-  rows.push('<div><span>'+esc(label)+'</span><b>'+esc(Number(rec[key]).toLocaleString('ko-KR'))+(obs?.source==='native'?' (화면 값)':'')+'</b><small>'+esc(when?(when+' 확인'):'확인 시각 없음')+'</small></div>');
+  rows.push(metricEvidenceRow(label,Number(rec[key]).toLocaleString('ko-KR')+(obs?.source==='native'?' (화면 값)':''),when?when+' 확인':'확인 시각 없음'));
  }
- if(d.er!==undefined)rows.push('<div><span>반응률</span><b>'+esc((d.erApprox?'약 ':'')+fmtPct(d.er))+'</b><small>(좋아요 + 댓글 + 재게시) ÷ 조회수 × 100 · 10분 이내 관측값</small></div>');
- else if(scalarNum(rec.views)>0)rows.push('<div><span>반응률</span><small>같은 시간대의 조회·반응 기록이 필요해요.</small></div>');
- if(d.growthBaseline)rows.push('<div><span>24시간 변화</span><b>'+esc(fmtPct(d.growth,true))+'</b><small>'+esc(metricTime(d.growthBaseline.at)+' · '+fmtCount(d.growthBaseline.views)+'회, '+d.growthBaseline.hours.toFixed(1)+'시간 전')+'</small></div>');
- if(d.baseline)rows.push('<div><span>평소 대비</span><b>'+esc(d.baseline.median>0?fmtMul(d.multiple):'비교 기록 부족')+'</b><small>'+esc((d.baseline.type&&d.baseline.type!=='unknown'?'같은 유형의 ':'')+'수집 기록 '+d.baseline.count+'개'+(d.baseline.median>0?' · 중앙값 '+fmtCount(d.baseline.median)+'회':' · 최소 5개 필요'))+'</small></div>');
+ if(d.er!==undefined)rows.push(metricEvidenceRow('반응률',(d.erApprox?'약 ':'')+fmtPct(d.er),'(좋아요 + 댓글 + 재게시) ÷ 조회수 × 100 · 10분 이내 관측값'));
+ else if(scalarNum(rec.views)>0)rows.push(metricEvidenceRow('반응률','','같은 시간대의 조회·반응 기록이 필요해요.'));
+ if(d.growthBaseline)rows.push(metricEvidenceRow('24시간 변화',fmtPct(d.growth,true),metricTime(d.growthBaseline.at)+' · '+fmtCount(d.growthBaseline.views)+'회, '+d.growthBaseline.hours.toFixed(1)+'시간 전'));
+ if(d.baseline)rows.push(metricEvidenceRow('평소 대비',d.baseline.median>0?fmtMul(d.multiple):'비교 기록 부족',(d.baseline.type&&d.baseline.type!=='unknown'?'같은 유형의 ':'')+'수집 기록 '+d.baseline.count+'개'+(d.baseline.median>0?' · 중앙값 '+fmtCount(d.baseline.median)+'회':' · 최소 5개 필요')));
  return rows.length?'<details class="ri98-metric-evidence" data-ri-keep="metric-evidence"><summary>수치 원본·계산 기준</summary><div>'+rows.join('')+'</div></details>':'';
 }
 function summaryTab(){
