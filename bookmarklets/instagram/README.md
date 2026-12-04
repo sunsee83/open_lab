@@ -1,4 +1,4 @@
-# Instagram RI — v0.9.38
+# Instagram RI — v0.9.39
 
 ## 사용
 1. bookmarklet-url.txt 전체를 북마크 주소에 넣고 Instagram 모바일 웹에서 실행한다.
@@ -15,3 +15,5 @@
 - Actions: 수동 실행 또는 커밋 메시지 [qa] (핵심), [mobile-qa] (핵심+모바일). 일반 수정에는 검사 작업을 실행하지 않는다.
 - 테스트 통과는 모의 환경의 결과다. 실제 Instagram·갤럭시 웨일 실기기 결과와 구분한다.
 - reels-inspector/**는 읽기 전용.
+
+- 공통 미디어 행·선택 버튼·지표 HTML·인식 창 통신을 재사용한다. CSS에서 이후 규칙이 덮는 초기 선언은 중복 작성하지 않는다.
