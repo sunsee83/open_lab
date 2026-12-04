@@ -39,7 +39,7 @@ try{
     const u=new URL(route.request().url());
     if(u.origin===url&&u.pathname==='/graphql/query/'){
        const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
-       return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,user:{username:'sample'},carousel_media:[1,2,3,4,5].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
+       return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
     }
     if(u.hostname==='qa.invalid'||u.hostname==='scontent.qa.cdninstagram.com'){
       if(u.pathname==='/reel.m4a')return route.fulfill({status:200,contentType:'audio/mp4',headers:{'access-control-allow-origin':'*'},body:audioFixture});
@@ -203,7 +203,7 @@ try{
     await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
     await page.getByRole('button',{name:'전체 저장',exact:true}).tap();
     await page.getByText('슬라이드 저장 실패',{exact:true}).waitFor();
-    assert.match(await page.getByRole('status').innerText(),/폴더 연결 확인/);
+    assert.match(await page.getByRole('status').innerText(),/0개 저장 · 5개 실패/);
     assert.equal(await page.locator('[aria-label="파일 다시 받기"] a').count(),5);
     await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).tap();
     await page.getByText('5개 파일 저장 완료',{exact:true}).waitFor();
@@ -324,6 +324,42 @@ try{
     }
     await page.getByRole('button',{name:'뒤로',exact:true}).tap();
     await page.getByRole('heading',{name:'릴스 저장',exact:true}).waitFor();
+  }
+  if(w===320){
+    await page.setViewportSize({width:320,height:560});
+    await page.goto(url+'/p/LONG/');
+    await launch.tap();
+    await page.getByRole('button',{name:'사진 골라 저장',exact:true}).tap();
+    const scroll=page.locator('.ri98-pick-scroll');
+    const save=page.getByRole('button',{name:'선택 저장',exact:true});
+    const noSelect=await save.boundingBox();
+    await scroll.evaluate(e=>{e.scrollTop=e.scrollHeight});
+    const y=await scroll.evaluate(e=>e.scrollTop);
+    assert.ok(y>200,'long picker needs a scroll surface');
+    await page.getByRole('button',{name:'12번 사진',exact:true}).tap();
+    const active=page.getByRole('button',{name:'1장 저장',exact:true}),rect=await active.boundingBox();
+    assert.ok(Math.abs(rect.y-noSelect.y)<=1&&rect.y+rect.height<=560-64&&rect.x>160,'save stays fixed at right, clear of bottom controls');
+    assert.ok(await scroll.evaluate(e=>e.scrollTop)>=y-2,'toggling a photo does not jump the scroll');
+    await page.getByRole('button',{name:'선택 해제',exact:true}).tap();
+    assert.equal(await save.isDisabled(),true);
+    assert.ok(await scroll.evaluate(e=>e.scrollTop)>=y-2,'clear does not jump the scroll');
+    await page.getByRole('button',{name:'12번 사진',exact:true}).tap();
+    const later=page.waitForEvent('download');
+    await active.tap();
+    assert.ok((await later).suggestedFilename().endsWith('_12.jpg'));
+    await page.getByRole('status').getByText('슬라이드 1개 다운로드 요청',{exact:true}).waitFor();
+    assert.equal(await scroll.evaluate(e=>e.scrollTop),0,'show the download result instead of leaving it off-screen');
+    await page.screenshot({path:join(output,'좁은_화면_저장결과.png')});
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
+    const body=page.locator('.ri98-detail-body');
+    await body.evaluate(e=>{e.scrollTop=e.scrollHeight});
+    assert.ok(await body.evaluate(e=>e.scrollTop)>150);
+    assert.equal(await box.getByRole('button',{name:'본문',exact:true}).count(),1);
+    await box.getByRole('button',{name:'본문',exact:true}).tap();
+    assert.equal(await body.evaluate(e=>e.scrollTop),0,'tabs start at the top of the new tab');
+    await box.locator('[data-tab="media"]').tap();
+    assert.equal(await body.evaluate(e=>e.scrollTop),0);
   }
   measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,earlyFolderFailureRecoveredFiles:w===390?5:null,nativeWhole:w===360?3:null,profileReel:w===430||w===320?true:null,reelAudioCoverBundle:w===430?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
   await ctx.close();
