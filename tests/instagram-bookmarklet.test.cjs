@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability','slideChoiceRows','sheetViewHtml','accountBaseline','metricEvidenceHtml','metricValues','currentModel'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability','slideChoiceRows','sheetViewHtml','accountBaseline','metricEvidenceHtml','metricValues','currentModel','sheetKey','captureSheetInteraction','restoreSheetInteraction','typeLabel','mediaTab','saveHistoryHtml'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -492,4 +492,28 @@ test('compact rendering does not show previous post type after route change',()=
  h.context.location.pathname='/p/B/';
  assert.equal(h.a.currentModel(),null);
  assert.doesNotMatch(h.a.contentCompactHtml(),/data-a="carousel-pick"/);
+});
+
+test('render interaction only survives within the same post and view',()=>{
+ const h=make(),key=h.a.sheetKey(),button={dataset:{a:'retry'}},details={dataset:{riKeep:'metric-evidence'},open:true};
+ h.context.document.activeElement=button;
+ const before={__riViewKey:key,__riHtml:'old',contains:x=>x===button,querySelectorAll:()=>[details]};
+ const state=h.a.captureSheetInteraction(before,key,'new');
+ assert.equal(state.open.has('metric-evidence'),true);assert.equal(state.action,'retry');
+ let focus=0;const afterDetail={dataset:{riKeep:'metric-evidence'},open:false},afterButton={dataset:{a:'retry'},focus:()=>focus++};
+ h.a.restoreSheetInteraction({querySelectorAll:s=>s.startsWith('details')?[afterDetail]:[afterButton]},state);
+ assert.equal(afterDetail.open,true);assert.equal(focus,1);
+ h.context.location.pathname='/p/B/';
+ const next=h.a.captureSheetInteraction(before,h.a.sheetKey(),'new');assert.equal(next.same,false);assert.equal(next.open.size,0);
+});
+test('mixed post type shows count by media and old media tab is hidden',()=>{
+ const h=make(),m={code:'A',type:'carousel',children:[{display_url:'https://fixture.invalid/a.jpg'},{video_url:'https://fixture.invalid/b.mp4'}]};
+ h.a.setCurrent(m);assert.equal(h.a.typeLabel(),'사진 1장 · 영상 1개');
+ h.context.location.pathname='/p/B/';assert.doesNotMatch(h.a.mediaTab(),/data-a="carousel-pick"/);
+});
+test('null caption is not a verified deletion and repeated caption is not rewritten',()=>{
+ const h=make();h.a.captureCaption({code:'A',item:{caption:{text:'원문'}}});
+ const at=h.a.researchStore.A.updatedAt;h.advance(10000);
+ h.a.captureCaption({code:'A',item:{caption:null}});h.a.captureCaption({code:'A',item:{caption:{text:'원문'}}});
+ assert.equal(h.a.researchStore.A.caption,'원문');assert.equal(h.a.researchStore.A.updatedAt,at);
 });

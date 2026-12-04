@@ -1,11 +1,11 @@
 (()=>{
 'use strict';
-const K='__RISAVE0932',V='0.9.32';
+const K='__RISAVE0933',V='0.9.33';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(const k of [K,'__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
+for(const k of [K,'__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
@@ -17,7 +17,7 @@ let slideSelection=null,ocrSelection=null,bundleSelection=null;const sheetTrail=
 let saveScope=null,surfaceGeneration=0,batchChild=false;const infoActivities=Object.create(null),batchRecords=new Map();
 const sheetScroller='.ri98-detail-body,.ri98-list,.ri98-compact-body,.ri98-pick-scroll,.ri98-choice-list';
 function sheetBody(){return sheet?.querySelector(sheetScroller)}
-function sheetKey(){return sheetView+':'+sheetMode+':'+(sheetView==='detail'?detailTab:'')}
+function sheetKey(){const scope=['content','detail','carousel-pick','ocr-pick','bundle','research'].includes(sheetView)?currentId()?.code||'':'';return sheetView+':'+sheetMode+':'+(sheetView==='detail'?detailTab:'')+':'+scope}
 let destroyed=false,frameId=0,scanEpoch=0,apiActive=0,storageWarning=false;
 const researchStore=readJson('riResearchV1',{}),researchBusy=new Set();
 const SAVE_HISTORY_KEY='riSaveHistoryV1',saveHistory=readJson(SAVE_HISTORY_KEY,{}),PREPARED_LIMIT=256*1024*1024;
@@ -50,7 +50,16 @@ function nativeText(root){if(!root)return '';const walker=document.createTreeWal
 function cleanCount(text){const s=String(text||'').trim().replace(/,/g,'');const m=s.match(/^(\d+(?:\.\d+)?)\s*(억|만|천|[KkMm])?$/);if(!m)return undefined;const units={억:1e8,만:1e4,천:1e3,k:1e3,m:1e6};const n=Number(m[1])*(units[(m[2]||'').toLowerCase()]||1);return Number.isFinite(n)?Math.round(n):undefined}
 function capturedModel(){const id=currentId();if(!id?.code||current?.code!==id.code)throw Error('현재 콘텐츠를 확인한 뒤 다시 저장해주세요');return current}
 function snapshotValid(x){return x&&x.source==='api'&&Number.isFinite(x.t)&&Number.isFinite(x.v)&&x.v>=0}
-function captureCaption(m){const c=m.item?.caption;if(c===undefined&&!Array.isArray(m.item?.edge_media_to_caption?.edges))return;const text=typeof c==='string'?c:c?.text||m.item?.edge_media_to_caption?.edges?.[0]?.node?.text||'';const r=researchStore[m.code]||{};researchStore[m.code]={...r,caption:text,hashtags:[...new Set(text.match(/#[\p{L}\p{N}_]+/gu)||[])],mentions:[...new Set(text.match(/@[A-Za-z0-9_.]+/g)||[])],updatedAt:Date.now()};saveResearch()}
+function captureCaption(m){
+ const c=m.item?.caption,edges=m.item?.edge_media_to_caption?.edges;
+ if(c==null&&!Array.isArray(edges))return;
+ const text=typeof c==='string'?c:typeof c?.text==='string'?c.text:typeof edges?.[0]?.node?.text==='string'?edges[0].node.text:Array.isArray(edges)&&!edges.length?'':null;
+ if(text===null)return;
+ const r=researchStore[m.code]||{};
+ if(r.caption===text&&Array.isArray(r.hashtags)&&Array.isArray(r.mentions))return;
+ researchStore[m.code]={...r,caption:text,hashtags:[...new Set(text.match(/#[\p{L}\p{N}_]+/gu)||[])],mentions:[...new Set(text.match(/@[A-Za-z0-9_.]+/g)||[])],updatedAt:Date.now()};
+ saveResearch();
+}
 function saveResearch(){writeStorage('riResearchV1',JSON.stringify(researchStore))}
 
 function boxHeader(v,pos,end){if(pos+8>end)throw Error('잘린 MP4 box');let size=v.getUint32(pos),head=8;const type=String.fromCharCode(...new Uint8Array(v.buffer,v.byteOffset+pos+4,4));if(size===1){if(pos+16>end)throw Error('잘린 MP4 확장 box');size=v.getUint32(pos+8)*4294967296+v.getUint32(pos+12);head=16}else if(size===0)size=end-pos;if(!Number.isSafeInteger(size)||size<head||pos+size>end)throw Error('잘못된 MP4 box 크기');return {type,size,head}}
@@ -611,7 +620,16 @@ function readableSaveDetail(detail,status=activity){
  return detail.replace(/^(?:Error|TypeError|DOMException|[A-Za-z]+Error): /,'');
 }
 function activityHtml(showStatus=true,showFiles=true,status=activity){const files=showFiles?folderRepairHtml()+retryBatchHtml()+preparedHtml():'';if(!showStatus||!status||status.state==='idle')return files;const detail=readableSaveDetail(status.detail||'',status);return '<div role="status" class="ri98-activity '+(status.state==='error'?'error':'')+'"><span class="dot"></span><div><b>'+esc(status.message)+'</b>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div></div>'+files}
-function typeLabel(m=currentModel()){return m?.type==='video'?'동영상':m?.type==='photo'?'사진 1장':m?.type==='carousel'?(expectedSlides(m)?expectedSlides(m)+'장 게시물':'여러 장 게시물'):'게시물'}
+function typeLabel(m=currentModel()){
+ if(m?.type==='video')return '동영상';
+ if(m?.type==='photo')return '사진 1장';
+ if(m?.type!=='carousel')return '게시물';
+ const total=expectedSlides(m),children=m.children||[];
+ if(!total)return '여러 장 게시물';
+ if(children.length!==total)return '전체 '+total+'개 · 목록 미확인';
+ const videos=children.filter(isVideo).length,photos=total-videos;
+ return [photos?'사진 '+photos+'장':'',videos?'영상 '+videos+'개':''].filter(Boolean).join(' · ');
+}
 function headHtml(title,back=false){return`<header class="ri98-head">${back?'<button data-a="back" class="icon" aria-label="뒤로">‹</button>':'<span class="ri98-head-slot" aria-hidden="true"></span>'}<h2 class="ri98-title">${esc(title)}</h2><button data-a="close" class="icon" aria-label="접기">⌄</button></header>`}
 function isInfoActivity(){return ['resolve','comments','stt','ocr'].includes(activity.kind)}
 function contentCompactHtml(){
@@ -770,11 +788,11 @@ function metricEvidenceHtml(rec){
   const obs=metricObservation(rec,key),when=metricTime(obs?.at);
   rows.push('<div><span>'+esc(label)+'</span><b>'+esc(Number(rec[key]).toLocaleString('ko-KR'))+(obs?.source==='native'?' (화면 값)':'')+'</b><small>'+esc(when?(when+' 확인'):'확인 시각 없음')+'</small></div>');
  }
- if(d.er!==undefined)rows.push('<div><span>반응률</span><b>'+esc((d.erApprox?'약 ':'')+fmtPct(d.er))+'</b><small>좋아요 + 댓글 + 재게시 ÷ 조회수 · 10분 이내 관측값</small></div>');
+ if(d.er!==undefined)rows.push('<div><span>반응률</span><b>'+esc((d.erApprox?'약 ':'')+fmtPct(d.er))+'</b><small>(좋아요 + 댓글 + 재게시) ÷ 조회수 × 100 · 10분 이내 관측값</small></div>');
  else if(scalarNum(rec.views)>0)rows.push('<div><span>반응률</span><small>같은 시간대의 조회·반응 기록이 필요해요.</small></div>');
  if(d.growthBaseline)rows.push('<div><span>24시간 변화</span><b>'+esc(fmtPct(d.growth,true))+'</b><small>'+esc(metricTime(d.growthBaseline.at)+' · '+fmtCount(d.growthBaseline.views)+'회, '+d.growthBaseline.hours.toFixed(1)+'시간 전')+'</small></div>');
  if(d.baseline)rows.push('<div><span>평소 대비</span><b>'+esc(d.baseline.median>0?fmtMul(d.multiple):'비교 기록 부족')+'</b><small>'+esc((d.baseline.type&&d.baseline.type!=='unknown'?'같은 유형의 ':'')+'수집 기록 '+d.baseline.count+'개'+(d.baseline.median>0?' · 중앙값 '+fmtCount(d.baseline.median)+'회':' · 최소 5개 필요'))+'</small></div>');
- return rows.length?'<details class="ri98-metric-evidence"><summary>수치 원본·계산 기준</summary><div>'+rows.join('')+'</div></details>':'';
+ return rows.length?'<details class="ri98-metric-evidence" data-ri-keep="metric-evidence"><summary>수치 원본·계산 기준</summary><div>'+rows.join('')+'</div></details>':'';
 }
 function summaryTab(){
  const r=currentRecord(),id=currentId(),m=currentModel(id),unavailable=id&&failures.has(id.code)&&!m;
@@ -809,11 +827,11 @@ function analysisTab(){
  if(![r.caption,r.stt?.text,r.ocr?.text].some(x=>String(x||'').trim()))return panelCard('아직 분석할 글이 없어요',panelText('본문 탭에서 음성이나 화면 글자를 가져오면 여기에서도 확인할 수 있어요.')+'<button type="button" data-a="analysis-content">본문 탭 열기</button>');
  return [['본문 첫 문장',a.firstCaption],['첫 3초 음성',a.speechStart],['클릭·구매 등을 권하는 문구',a.cta.join('\n')],['숫자',a.numbers.join(' · ')],['가격',a.prices.join(' · ')]].filter(([,text])=>text).map(([title,text])=>panelCard(title,panelText(text))).join('')+emptyTab('문구를 찾아 모은 결과이며 영상의 의도나 감정을 판단하지 않아요.');
 }
-function mediaTab(){if(!current||(current.type==='carousel'&&current.children?.length!==expectedSlides(current))||current.type==='carousel'&&current.children?.length<2){
- const visible=visibleMedia(),all=nativeCarousel(visible),failed=failures.has(currentId()?.code)||!!current,checking=infoActivities.resolve?.state==='running';
+function mediaTab(){const m=currentModel();if(!m||(m.type==='carousel'&&m.children?.length!==expectedSlides(m))||m.type==='carousel'&&m.children?.length<2){
+ const visible=visibleMedia(),all=nativeCarousel(visible),failed=failures.has(currentId()?.code)||!!m,checking=infoActivities.resolve?.state==='running';
  if(!visible)return '<div class="ri98-empty">'+(!currentId()?'사진이나 영상을 먼저 열어주세요.':failed&&!checking?'저장할 파일을 찾지 못했어요.':'저장할 파일을 찾는 중이에요.')+'</div>'+(failed&&!checking?'<button class="ri98-media-retry" data-a="retry">다시 확인</button>':'');
  return '<div class="ri98-media-card"><div><b>'+ (visible.video?'화면에 보이는 영상':'지금 보고 있는 사진') +'</b></div><button data-a="visible">화면 파일 저장</button></div>'+(all?'<div class="ri98-media-card"><div><b>게시물 전체</b><span>화면에 보이는 파일을 순서대로 저장</span></div><button data-a="visible-all">전체 저장</button></div>':'')+'<div class="ri98-media-card"><div><b>화면 파일 열기</b></div><button data-a="open-visible">열기</button></div>';
- }if(current.type==='video')return `<div class="ri98-media-card"><div><b>동영상</b><span>소리가 포함된 MP4</span></div><button data-a="video">영상 저장</button></div><div class="ri98-media-card"><div><b>음원</b><span>소리만 M4A로 저장</span></div><button data-a="audio">음원 저장</button></div><div class="ri98-media-card"><div><b>표지 사진</b><span>표지가 없으면 영상 첫 화면</span></div><button data-a="image">표지 저장</button></div><div class="ri98-media-card"><div><b>영상·음원·표지</b><span>세 파일로 나눠 저장</span></div><button data-a="video-set">3종 저장</button></div>`;if(current.type==='photo')return `<div class="ri98-media-card"><div><b>원본 사진</b><span>확인할 수 있는 가장 큰 사진</span></div><button data-a="photo">저장</button></div>`;return `<div class="ri98-media-card"><div><b>게시물 전체</b><span>${current.children?.length||''}개를 순서대로 저장</span></div><button data-a="carousel">전체 저장</button></div><div class="ri98-media-card"><div><b>원하는 장만</b><span>미리보기에서 고른 것만 저장</span></div><button data-a="carousel-pick">골라 저장</button></div>${(current.children||[]).map((c,i)=>`<div class="ri98-media-card"><div><b>${i+1}번 ${isVideo(c)?'영상':'사진'}</b></div><button data-a="slide-${i}" aria-label="${i+1}번 ${isVideo(c)?'영상':'사진'} 저장">저장</button></div>`).join('')}`}
+ }if(m.type==='video')return `<div class="ri98-media-card"><div><b>동영상</b><span>소리가 포함된 MP4</span></div><button data-a="video">영상 저장</button></div><div class="ri98-media-card"><div><b>음원</b><span>소리만 M4A로 저장</span></div><button data-a="audio">음원 저장</button></div><div class="ri98-media-card"><div><b>표지 사진</b><span>표지가 없으면 영상 첫 화면</span></div><button data-a="image">표지 저장</button></div><div class="ri98-media-card"><div><b>영상·음원·표지</b><span>세 파일로 나눠 저장</span></div><button data-a="video-set">3종 저장</button></div>`;if(m.type==='photo')return `<div class="ri98-media-card"><div><b>원본 사진</b><span>확인할 수 있는 가장 큰 사진</span></div><button data-a="photo">저장</button></div>`;return `<div class="ri98-media-card"><div><b>게시물 전체</b><span>${m.children?.length||''}개를 순서대로 저장</span></div><button data-a="carousel">전체 저장</button></div><div class="ri98-media-card"><div><b>원하는 장만</b><span>미리보기에서 고른 것만 저장</span></div><button data-a="carousel-pick">골라 저장</button></div>${(m.children||[]).map((c,i)=>`<div class="ri98-media-card"><div><b>${i+1}번 ${isVideo(c)?'영상':'사진'}</b></div><button data-a="slide-${i}" aria-label="${i+1}번 ${isVideo(c)?'영상':'사진'} 저장">저장</button></div>`).join('')}`}
 function detailBody(){return detailTab==='summary'?summaryTab():detailTab==='content'?contentTab():detailTab==='comments'?commentsTab():detailTab==='analysis'?analysisTab():mediaTab()}
 function visibleArea(node,stop){const r=node.getBoundingClientRect();let l=Math.max(0,r.left),t=Math.max(0,r.top),right=Math.min(innerWidth,r.right),bottom=Math.min(innerHeight,r.bottom);for(let p=node.parentElement;p;p=p.parentElement){const st=getComputedStyle(p);if(st.visibility==='hidden'||st.display==='none'||Number(st.opacity)===0)return 0;const b=p.getBoundingClientRect();if(/^(hidden|auto|scroll|clip)$/.test(st.overflowX)){l=Math.max(l,b.left);right=Math.min(right,b.right)}if(/^(hidden|auto|scroll|clip)$/.test(st.overflowY)){t=Math.max(t,b.top);bottom=Math.min(bottom,b.bottom)}if(p===stop)break}return Math.max(0,right-l)*Math.max(0,bottom-t)}
 function screenMediaUrl(raw){if(typeof raw!=='string'||!raw.trim())return '';try{const u=new URL(raw,location.href);return u.protocol==='https:'&&/(^|\.)(?:cdninstagram\.com|instagram\.com|fbcdn\.net)$/i.test(u.hostname)&&u.href!==location.href&&!parseHref(u.href)?u.href:''}catch{return ''}}
@@ -942,11 +960,18 @@ function detailHtml(){
 function listRow(icon,title,sub,value,action,disabled=false){return`<button ${disabled?'disabled':''} data-a="${action||''}" class="ri98-list-row"><span class="ri98-row-icon">${icon}</span><span class="ri98-row-copy"><b>${title}</b><small>${sub||''}</small></span>${value?`<span class="ri98-row-value">${esc(value)}</span>`:''}${!disabled&&action?'<span class="ri98-chevron">›</span>':''}</button>`}
 function preparedCodes(){return [...new Set([...preparedDownloads.values()].map(x=>x.code))]}
 function heldFilesHtml(){const codes=preparedCodes();return headHtml('받아둔 파일',true)+'<div class="ri98-list">'+(saveJob?'<p class="ri98-tab-text">저장 작업 진행 중</p>':codes.length?'<p class="ri98-tab-text">현재 탭에서 임시 보관 · 최대 256MB</p>'+codes.reverse().map(code=>{const rec=metricStore[code],name=rec?.username&&rec.username!=='unknown'?'@'+rec.username+' · '+code:code;return panelCard(name,folderRepairHtml(code,true)+preparedHtml(code)+researchButton('discard-held-'+code,'임시 파일 비우기'))}).join(''):'<p class="ri98-tab-text">받아둔 파일이 없어요.</p>')+'</div>'}
-function saveHistoryHtml(){const rows=Object.values(saveHistory).filter(x=>x?.code&&Array.isArray(x.files)).sort((a,b)=>b.at-a.at);return headHtml('파일 저장 이력',true)+'<div class="ri98-list">'+(rows.length?rows.map(r=>{const counts=historySummary(r.code);return panelCard(r.code,panelText('저장 확인 '+counts.written+'개 · 다운로드 요청 '+counts.requested+'개')+r.files.slice(0,8).map(x=>panelText(x.name+' · '+(x.writtenAt?(x.state==='requested'?'저장 확인 · 재요청':'저장 확인'):'다운로드 요청'))).join(''))}).join(''):emptyTab('파일 저장 기록이 없어요.'))+'</div>'}
-function globalHtml(){return`${headHtml('설정',true)}<div class="ri98-list"><div class="ri98-list-label">관리</div>${listRow('⇩','저장 위치','기본 다운로드 또는 지정 폴더',modeLabel(),'storage')}${listRow('⇩','받아둔 파일','현재 탭의 임시 다운로드',`${preparedCodes().length}개 게시물`,'held')}${listRow('▤','파일 저장 이력','확정 저장과 다운로드 요청',`${Object.keys(saveHistory).length}개 게시물`,'save-history')}${listRow('▤','저장된 기록','조회수와 반응 기록',`${Object.keys(metricStore).length}개`,'data')}${listRow('◎','내용 확인','댓글·음성·화면 글자','','research')}${listRow('↻','업데이트',`현재 v${V}`,'','update')}<div class="ri98-list-label">시스템</div>${listRow('⎘','문제 정보 복사','오류를 알려줄 때 붙여넣을 수 있어요.','','copy')}${listRow('×','저장 도구 끄기','이 페이지에서 버튼을 숨겨요','','destroy')}</div>`}
+function saveHistoryHtml(){
+ const rows=Object.values(saveHistory).filter(x=>x?.code&&Array.isArray(x.files)).sort((a,b)=>b.at-a.at);
+ return headHtml('파일 저장 이력',true)+'<div class="ri98-list">'+(rows.length?rows.map(r=>{
+  const counts=historySummary(r.code),owner=metricStore[r.code]?.username,title=owner&&owner!=='unknown'?'@'+owner+' · '+r.code:r.code;
+  const items=r.files.map(x=>'<div class="ri98-history-file"><b>'+esc(x.name)+'</b><small>'+esc((x.writtenAt?(x.state==='requested'?'저장 확인 · 재요청':'저장 확인'):'다운로드 요청')+(metricTime(x.at)?' · '+metricTime(x.at):''))+'</small></div>').join('');
+  return panelCard(title,panelText('저장 확인 '+counts.written+'개 · 다운로드 요청 '+counts.requested+'개')+'<details class="ri98-history-detail" data-ri-keep="history-'+esc(r.code)+'"><summary>파일 '+r.files.length+'개 보기</summary>'+items+'</details>');
+ }).join(''):emptyTab('파일 저장 기록이 없어요.'))+'</div>';
+}
+function globalHtml(){return`${headHtml('설정',true)}<div class="ri98-list"><div class="ri98-list-label">관리</div>${listRow('⇩','저장 위치','기본 다운로드 또는 지정 폴더',modeLabel(),'storage')}${listRow('⇩','받아둔 파일','현재 탭의 임시 다운로드',`${preparedCodes().length}개 게시물`,'held')}${listRow('▤','파일 저장 이력','확정 저장과 다운로드 요청',`${Object.keys(saveHistory).length}개 게시물`,'save-history')}${listRow('▤','조회·반응 기록','수집한 게시물 지표',`${Object.keys(metricStore).length}개`,'data')}${listRow('◎','내용 확인','댓글·음성·화면 글자','','research')}${listRow('↻','업데이트',`현재 v${V}`,'','update')}<div class="ri98-list-label">시스템</div>${listRow('⎘','문제 정보 복사','오류를 알려줄 때 붙여넣을 수 있어요.','','copy')}${listRow('×','저장 도구 끄기','이 페이지에서 버튼을 숨겨요','','destroy')}</div>`}
 function storageHtml(){return`${headHtml('저장 위치',true)}<div class="ri98-choice-list"><button data-a="default" class="${saveMode==='default'?'active':''}"><div><b>기본 다운로드</b><small>브라우저의 기본 다운로드 폴더</small></div><span>${saveMode==='default'?'✓':''}</span></button><button data-a="folder" class="${saveMode==='folder'?'active':''}" ${typeof showDirectoryPicker!=='function'?'disabled':''}><div><b>지정 폴더</b><small>${typeof showDirectoryPicker!=='function'?'이 브라우저에서 지원하지 않아요':esc(dirHandle?.name||'한 번 고른 폴더를 다시 사용')}</small></div><span>${saveMode==='folder'?'✓':''}</span></button><button data-a="prompt" class="${saveMode==='prompt'?'active':''}" ${typeof showSaveFilePicker!=='function'?'disabled':''}><div><b>매번 선택</b><small>${typeof showSaveFilePicker!=='function'?'이 브라우저에서 지원하지 않아요':'한 개는 파일 위치, 여러 개는 저장 폴더를 선택'}</small></div><span>${saveMode==='prompt'?'✓':''}</span></button><div class="ri98-list-label">기본 다운로드 · 여러 파일</div><button data-a="multi-individual" class="${multiDownload==='individual'?'active':''}" ${saveJob?'disabled':''}><div><b>개별 다운로드</b><small>각 파일을 브라우저에 요청</small></div><span>${multiDownload==='individual'?'✓':''}</span></button><button data-a="multi-zip" class="${multiDownload==='zip'?'active':''}" ${saveJob?'disabled':''}><div><b>ZIP으로 받기</b><small>파일을 준비한 후 한 번에 받기</small></div><span>${multiDownload==='zip'?'✓':''}</span></button></div>`}
-function dataHtml(){const recs=Object.values(metricStore),snaps=recs.reduce((s,x)=>s+(x.history?.filter(snapshotValid).length||0),0),accounts=new Set(recs.map(x=>x.username).filter(Boolean)).size;return `${headHtml('저장된 기록',true)}<div class="ri98-data-summary"><div><b>${recs.length}</b><span>콘텐츠</span></div><div><b>${snaps}</b><span>검증된 기록</span></div><div><b>${accounts}</b><span>계정</span></div></div><div class="ri98-note">${researchButton('export-json','JSON 내보내기')}${researchButton('export-csv','CSV 내보내기')}<p>${storageWarning?'저장공간 기록 실패: 내보내기로 보관해주세요.':'기록은 이 브라우저에만 남아요.'}</p></div>`}
-function researchHtml(){return `${headHtml('내용 확인',true)}<div class="ri98-list">${listRow('C','댓글','인스타에서 가져올 수 있는 댓글과 답글','','collect-comments',!current)}${listRow('S','음성 인식','이 기기에서 처리 · 최대 3분','','stt',!researchMedia(current,'stt')||researchBusy.has(current.code+':stt'))}${listRow('O','글자 인식','영상은 2초마다 글자를 읽어요','','ocr',!current)}${listRow('S','음성 결과 가져오기','SRT / VTT / TXT / JSON','','import-stt',!current)}${listRow('O','글자 인식 결과 가져오기','TXT / JSON','','import-ocr',!current)}</div>`}
+function dataHtml(){const recs=Object.values(metricStore),snaps=recs.reduce((s,x)=>s+(x.history?.filter(snapshotValid).length||0),0),accounts=new Set(recs.map(x=>x.username).filter(Boolean)).size;return `${headHtml('조회·반응 기록',true)}<div class="ri98-data-summary"><div><b>${recs.length}</b><span>콘텐츠</span></div><div><b>${snaps}</b><span>검증된 기록</span></div><div><b>${accounts}</b><span>계정</span></div></div><div class="ri98-note">${researchButton('export-json','JSON 내보내기')}${researchButton('export-csv','CSV 내보내기')}<p>${storageWarning?'저장공간 기록 실패: 내보내기로 보관해주세요.':'기록은 이 브라우저에만 남아요.'}</p></div>`}
+function researchHtml(){const m=currentModel();return `${headHtml('내용 확인',true)}<div class="ri98-list">${listRow('C','댓글','인스타에서 가져올 수 있는 댓글과 답글','','collect-comments',!m)}${listRow('S','음성 인식','이 기기에서 처리 · 최대 3분','','stt',!researchMedia(m,'stt')||researchBusy.has(m.code+':stt'))}${listRow('O','글자 인식',m?.type==='carousel'?'전체 또는 골라서 인식':'영상은 2초마다 글자를 읽어요','','ocr',!m)}${listRow('S','음성 결과 가져오기','SRT / VTT / TXT / JSON','','import-stt',!m)}${listRow('O','글자 인식 결과 가져오기','TXT / JSON','','import-ocr',!m)}</div>`}
 function sheetViewHtml(){
  switch(sheetView){
   case 'content':return sheetMode==='compact'?contentCompactHtml():'';
@@ -964,12 +989,27 @@ function sheetViewHtml(){
  }
 }
 const SAVE_BUTTON_SELECTOR='[data-a="video"],[data-a="audio"],[data-a="image"],[data-a="photo"],[data-a="carousel"],[data-a="visible"],[data-a="visible-all"],[data-a="video-set"],[data-a^="slide-"]';
+function captureSheetInteraction(el,key,html){
+ const same=el.__riViewKey===key,replace=el.__riHtml!==html||!same;
+ const focus=same&&replace&&el.contains(document.activeElement)?document.activeElement:null;
+ return {same,replace,open:same&&replace?new Set([...el.querySelectorAll('details[data-ri-keep][open]')].map(x=>x.dataset.riKeep)):new Set(),action:focus?.dataset?.a||null,tab:focus?.dataset?.tab||null};
+}
+function restoreSheetInteraction(el,state){
+ if(!state.same||!state.replace)return;
+ for(const node of el.querySelectorAll('details[data-ri-keep]'))if(state.open.has(node.dataset.riKeep))node.open=true;
+ if(state.action||state.tab){
+  const node=[...el.querySelectorAll('button[data-a],button[data-tab]')].find(x=>state.action?x.dataset.a===state.action:x.dataset.tab===state.tab);
+  if(node&&!node.disabled)node.focus({preventScroll:true});
+ }
+}
 function renderSheet(){
  if(destroyed||!sheet||sheet.hidden)return;
  sheet.dataset.mode=sheetMode;sheet.dataset.view=sheetView;
- const html=sheetViewHtml(),key=sheetKey(),top=sheet.__riViewKey===key?(sheetBody()?.scrollTop||0):0;
+ const html=sheetViewHtml(),key=sheetKey(),state=captureSheetInteraction(sheet,key,html),top=state.same?(sheetBody()?.scrollTop||0):0;
+ if(!state.same)sheet.__riHtml=null;
  setHtml(sheet,html);sheet.__riViewKey=key;
  if(saveJob)sheet.querySelectorAll(SAVE_BUTTON_SELECTOR).forEach(b=>b.disabled=true);
+ restoreSheetInteraction(sheet,state);
  const body=sheetBody();if(body&&body.scrollTop!==top)body.scrollTop=top;
 }
 function openSheet(view='content',mode='compact'){sheetTrail.length=0;sheetView=view;sheetMode=mode;sheet.__riViewKey=null;sheet.hidden=false;if(launcher)launcher.hidden=true;if(reelMetrics)reelMetrics.hidden=true;closeMenu();renderSheet();scanQuiet()}
@@ -1187,6 +1227,10 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 #ri98-sheet .ri98-metric-evidence>div>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:8px 0;border-top:1px solid #555}
 #ri98-sheet .ri98-metric-evidence b{margin-left:auto;font-size:13px}
 #ri98-sheet .ri98-metric-evidence small{flex-basis:100%;color:#c4c4cc;overflow-wrap:anywhere}
+#ri98-sheet .ri98-history-detail summary{min-height:44px;line-height:44px;font-size:13px;cursor:pointer;color:#dedee4}
+#ri98-sheet .ri98-history-file{display:grid;gap:4px;border-top:1px solid #555;padding:8px 0;overflow-wrap:anywhere}
+#ri98-sheet .ri98-history-file b{font-size:13px}
+#ri98-sheet .ri98-history-file small{font-size:12px;color:#c4c4cc}
 #ri98-sheet :focus-visible{outline:2px solid #b5c4ff;outline-offset:-2px}
 .ri98-save{width:32px;height:32px}
 @media(max-width:340px){#ri98-sheet .ri98-command button{font-size:12px;padding:0 6px}#ri98-sheet .ri98-tabs button{padding:0 6px}}
