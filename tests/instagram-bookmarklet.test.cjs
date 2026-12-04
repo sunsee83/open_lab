@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -419,4 +419,22 @@ test('ZIP-only multi-file mode prepares files without requesting browser downloa
 test('ZIP-only multi-file mode does not replace folder destination',async()=>{
  const h=make(undefined,{riSaveMode:'folder'});h.a.setMultiDownload('zip');
  assert.equal((await h.a.batchDestination('a.jpg')).kind,'folder-unavailable');
+});
+
+test('carousel OCR preserves page order and failed items independently',()=>{
+ const h=make(),m=slides(),plan=h.a.ocrPlan(m,[4,1,1]);assert.deepEqual(Array.from(plan,x=>x.index),[1,4]);
+ h.a.mergeOcrSlide(m,plan[1],{text:'다섯째',coverage:'이미지 1장'});
+ h.a.mergeOcrSlide(m,plan[0],{text:'둘째',coverage:'이미지 1장'});
+ assert.match(h.a.researchStore.A.ocr.text,/둘째[\s\S]*다섯째/);
+ h.a.mergeOcrSlide(m,plan[0],null,'offline');
+ assert.deepEqual(Array.from(h.a.ocrFailedIndexes(m)),[1]);
+ assert.match(h.a.researchStore.A.ocr.text,/이전 인식 결과/);
+ h.a.mergeOcrSlide(m,plan[0],{text:'둘째 다시 인식'});
+ assert.equal(h.a.ocrFailedIndexes(m).length,0);
+ assert.ok(h.a.researchStore.A.ocr.coverage.includes('2/5개 인식'));
+});
+test('carousel OCR refuses incomplete slide lists and excludes results after reorder',()=>{
+ const h=make(),m=slides();assert.throws(()=>h.a.ocrPlan({...m,item:{carousel_media_count:6}}),/전체 사진 목록/);
+ h.a.mergeOcrSlide(m,h.a.ocrPlan(m,[0])[0],{text:'첫 장'});
+ assert.equal(h.a.matchingOcrRows({...m,children:[...m.children].reverse()},h.a.researchStore.A.ocrBatch).length,0);
 });
