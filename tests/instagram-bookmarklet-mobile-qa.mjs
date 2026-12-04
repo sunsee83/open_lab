@@ -27,7 +27,10 @@ const host=createServer((req,res)=>{
 });
 await new Promise(resolve=>host.listen(0,'127.0.0.1',resolve));
 const local='http://127.0.0.1:'+host.address().port; const url='https://www.instagram.com';
-const browser=await pw.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});
+// The runner may lack Korean glyphs even when layout assertions pass.
+const chromiumPath=await chromium.executablePath();
+if(process.env.IG_QA_FONT)await chromium.font(process.env.IG_QA_FONT);
+const browser=await pw.launch({args:chromium.args,executablePath:chromiumPath,headless:true});
 const output=await mkdtemp(join(tmpdir(),'instagram-mobile-qa-'));
 function analyze(e){const p=e.getBoundingClientRect(),b=e.ownerDocument.querySelector('nav').getBoundingClientRect();return {left:Math.round(p.left),right:Math.round(p.right),bottom:Math.round(p.bottom),bar:Math.round(b.top),height:Math.round(p.height),width:e.ownerDocument.defaultView.innerWidth,overflow:e.scrollWidth>e.clientWidth+1};}
 const measures=[];
