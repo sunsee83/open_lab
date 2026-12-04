@@ -120,7 +120,8 @@ test('no folder connected: the chosen photo remains ready and must not be sent t
  const h=make(undefined,{riSaveMode:'folder'}),d=await h.a.destination('a.jpg');
  assert.equal(d.kind,'folder-unavailable');
  await assert.rejects(h.a.saveBlob(new Blob(['photo']),'a.jpg',d,'A'),e=>e.name==='NotFoundError'&&e.stage==='폴더 연결 확인');
- assert.match(h.a.preparedHtml(),/폴더에 저장하지 못한 파일/);
+ assert.match(h.a.preparedHtml(),/download="a\.jpg"/);
+ assert.equal(h.a.historySummary('A').requested,0);
  assert.match(h.a.folderRepairHtml(),/폴더 다시 선택하고 저장/);
 });
 
