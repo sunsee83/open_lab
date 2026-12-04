@@ -16,17 +16,30 @@ async function speech(blob){
   status('음성 모델 다운로드 · 첫 실행은 시간이 걸립니다');const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
   const pipe=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{device:'wasm',dtype:'q8'});try{status('이 기기에서 한국어 음성 인식 중');const result=await pipe(pcm,{language:'korean',task:'transcribe',chunk_length_s:30,stride_length_s:5,return_timestamps:true});return {text:result.text||'',chunks:result.chunks||[],source:'whisper-tiny-local',language:'ko'}}finally{await pipe.dispose()}
 }
-async function ocr(blob,mediaType){
-  status('글자 인식 모델 다운로드');await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');if(!window.Tesseract?.createWorker)throw Error('OCR 엔진을 찾을 수 없습니다');const worker=await Tesseract.createWorker('kor+eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',logger:m=>{if(m.status==='recognizing text')status('이 기기에서 글자 인식 중')}});
+let sharedOcrWorker=null;
+async function createOcrWorker(){
+  status('글자 인식 모델 다운로드');if(!window.Tesseract?.createWorker)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');if(!window.Tesseract?.createWorker)throw Error('OCR 엔진을 찾을 수 없습니다');return Tesseract.createWorker('kor+eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',logger:m=>{if(m.status==='recognizing text')status('이 기기에서 글자 인식 중')}});
+}
+async function ocr(blob,mediaType,reuse=false){
+  const worker=reuse?(sharedOcrWorker||(sharedOcrWorker=await createOcrWorker())):await createOcrWorker();
   const canvas=document.createElementNS('http://www.w3.org/1999/xhtml','canvas'),frames=[];let video,url,bitmap;
   const wait=(event,start)=>new Promise((ok,no)=>{const end=error=>{clearTimeout(timer);video.removeEventListener(event,good);video.removeEventListener('error',bad);error?no(error):ok()},good=()=>end(),bad=()=>end(Error('영상 읽기 실패')),timer=setTimeout(()=>end(Error('영상 읽기 시간초과')),15000);video.addEventListener(event,good,{once:true});video.addEventListener('error',bad,{once:true});start()});
   async function recognize(frame,width,height,time){const scale=Math.min(1,1280/width);canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);canvas.getContext('2d').drawImage(frame,0,0,canvas.width,canvas.height);const {data}=await worker.recognize(canvas,{}, {text:true,blocks:true});const lines=(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[])).map(l=>({text:l.text||'',bbox:l.bbox,confidence:l.confidence}));frames.push({time,text:(data.text||'').trim(),width:canvas.width,height:canvas.height,lines})}
   try{let coverage;if(mediaType==='photo'){bitmap=await createImageBitmap(blob);await recognize(bitmap,bitmap.width,bitmap.height,null);coverage='이미지 1장'}else{url=URL.createObjectURL(blob);video=document.createElementNS('http://www.w3.org/1999/xhtml','video');video.muted=true;video.playsInline=true;video.preload='auto';await wait('loadeddata',()=>{video.src=url;video.load()});if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('영상 길이 확인 실패');const count=Math.min(60,Math.ceil(video.duration/2));for(let i=0;i<count;i++){const t=i*2;if(video.currentTime!==t)await wait('seeked',()=>video.currentTime=t);status(`글자 인식 ${i+1}/${count} · ${t}초`);await recognize(video,video.videoWidth,video.videoHeight,t)}coverage=`2초 간격 ${count}프레임 · 0~${(count-1)*2}초 / 전체 ${video.duration.toFixed(1)}초`}
     return {text:[...new Set(frames.map(f=>f.text).filter(Boolean))].join('\n\n'),frames,coverage,source:'tesseract-local'};
-  }finally{bitmap?.close();if(video){video.removeAttribute('src');video.load()}if(url)URL.revokeObjectURL(url);await worker.terminate()}
+  }finally{bitmap?.close();if(video){video.removeAttribute('src');video.load()}if(url)URL.revokeObjectURL(url);if(!reuse)await worker.terminate()}
 }
-let used=false;
-addEventListener('message',async e=>{const d=e.data;if(used||e.source!==opener||e.origin!==origin||!d||d.token!==token||d.type!=='RI_RESEARCH_INPUT'||!['stt','ocr'].includes(d.kind)||!(d.blob instanceof Blob)||d.blob.size>256*1024*1024||!['video','photo'].includes(d.mediaType))return;used=true;try{const result=d.kind==='stt'?await speech(d.blob):await ocr(d.blob,d.mediaType);send({type:'RI_RESEARCH_RESULT',kind:d.kind,result});status('인식 완료 · 원래 화면에서 결과를 확인하세요')}catch(e){send({type:'RI_RESEARCH_ERROR',error:String(e.message||e)});status('인식 실패: '+String(e.message||e))}});
-send({type:'RI_RESEARCH_READY'});
+let used=false,busy=false,finished=false,lastSeq=0;
+const sequence=params.get('sequence')==='1';
+addEventListener('message',async e=>{
+ const d=e.data;if(e.source!==opener||e.origin!==origin||!d||d.token!==token)return;
+ if(sequence&&d.type==='RI_RESEARCH_FINISH'){if(busy||finished)return;finished=true;const worker=sharedOcrWorker;sharedOcrWorker=null;try{await worker?.terminate()}catch{}send({type:'RI_RESEARCH_FINISHED'});return}
+ if(finished||busy||(!sequence&&used)||d.type!=='RI_RESEARCH_INPUT'||!['stt','ocr'].includes(d.kind)||!(d.blob instanceof Blob)||!d.blob.size||d.blob.size>256*1024*1024||!['video','photo'].includes(d.mediaType))return;
+ if(sequence&&(d.kind!=='ocr'||!Number.isInteger(d.seq)||d.seq!==lastSeq+1||d.seq>100))return;
+ const seq=sequence?d.seq:undefined;used=true;busy=true;if(sequence)lastSeq=seq;
+ try{const result=d.kind==='stt'?await speech(d.blob):await ocr(d.blob,d.mediaType,sequence);busy=false;send({type:'RI_RESEARCH_RESULT',kind:d.kind,seq,result});status(sequence?'글자 인식 완료 · 다음 항목 대기':'인식 완료 · 원래 화면에서 결과를 확인하세요')}
+ catch(e){busy=false;send({type:'RI_RESEARCH_ERROR',seq,error:String(e.message||e)});status('인식 실패: '+String(e.message||e))}
+});
+send({type:'RI_RESEARCH_READY',sequence:sequence?1:0});
 })()
 ]]></script></svg>
