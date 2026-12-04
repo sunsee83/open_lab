@@ -1,11 +1,11 @@
 (()=>{
 'use strict';
-const K='__RISAVE0936',V='0.9.36';
+const K='__RISAVE0937',V='0.9.37';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(const k of [K,'__RISAVE0935','__RISAVE0934','__RISAVE0933','__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
+for(const k of [K,'__RISAVE0936','__RISAVE0935','__RISAVE0934','__RISAVE0933','__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
@@ -1270,7 +1270,7 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 #ri98-sheet .ri98-tab-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;row-gap:3px;padding:12px 0 11px;margin:0 0 10px;border-bottom:1px solid #484956}
 #ri98-sheet .ri98-tab-intro h3{grid-column:1;margin:0;font-size:16px;line-height:1.35}
 #ri98-sheet .ri98-tab-intro p{grid-column:1;margin:0;font-size:12px;color:#c9cbd5;line-height:1.5;overflow-wrap:anywhere}
-#ri98-sheet .ri98-tab-intro button{grid-column:2;grid-row:1/span 2;min-height:44px;border-radius:8px;border:1px solid #878c9e;padding:0 8px;background:transparent;color:#fff;font-size:12px}
+#ri98-sheet .ri98-tab-intro button{grid-column:2;grid-row:1/span 2;min-height:44px;white-space:nowrap;border-radius:8px;border:1px solid #878c9e;padding:0 8px;background:transparent;color:#fff;font-size:12px}
 #ri98-sheet .ri98-detail-body h4{font-size:14px;margin:0 0 5px;color:#f2f2f8;overflow-wrap:anywhere}
 #ri98-sheet .ri98-tab-empty{margin:3px 0 10px;font-size:13px;line-height:1.5;color:#c9cbd5}
 #ri98-sheet .ri98-tab-text{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1278,7 +1278,7 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 #ri98-sheet .ri98-tab-actions button{margin-right:0}
 #ri98-sheet .ri98-batch-retry button{flex:1;white-space:normal;min-height:44px}
 #ri98-sheet .ri98-slide-actions .ri98-pick-count{min-width:0;flex:1}
-#ri98-sheet .ri98-slide-actions .ri98-pick-count button{min-height:40px;height:auto;padding:7px 8px;white-space:normal}
+#ri98-sheet .ri98-slide-actions .ri98-pick-count button{min-width:0;min-height:44px;height:44px;padding:0 4px;white-space:nowrap;font-size:12px}
 
 #ri98-sheet .ri98-research-grid span,#ri98-sheet .ri98-research-grid .pending b{font-size:11px}
 #ri98-sheet .ri98-research-grid b{font-size:14px;text-overflow:ellipsis}
@@ -1316,8 +1316,9 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 #ri98-sheet .ri98-pick-scroll .ri98-download-box,#ri98-sheet .ri98-detail-body .ri98-download-box{overflow:visible;max-height:none}
 #ri98-sheet .ri98-pick-dest{display:block;margin:3px 0 0;color:#c4c4c9;font-size:12px;overflow-wrap:anywhere}
 #ri98-sheet .ri98-pick-scroll>.ri98-activity,#ri98-sheet .ri98-detail-body>.ri98-activity{margin:8px}
-#ri98-sheet .ri98-slide-actions .primary{flex:0 1 auto;min-width:98px;font-size:14px}
-#ri98-sheet .ri98-pick-count{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#e1e1e6}
+#ri98-sheet .ri98-slide-actions .primary{flex:0 0 98px;min-width:98px;font-size:14px;align-self:center}
+#ri98-sheet .ri98-pick-count{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:4px;font-size:13px;line-height:18px;color:#e1e1e6}
+#ri98-sheet .ri98-pick-count>span{grid-column:1/-1;white-space:nowrap}
 #ri98-sheet .ri98-pick-count button{background:transparent;border:1px solid #82828c;color:#fff}
 #ri98-sheet .ri98-metric-evidence{margin-top:8px;font-size:13px;border:1px solid #555;border-radius:9px;padding:0 9px}
 #ri98-sheet .ri98-metric-evidence summary{min-height:44px;line-height:44px;cursor:pointer;color:#dedee4}
