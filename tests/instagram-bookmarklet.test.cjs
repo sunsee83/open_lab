@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -364,4 +364,19 @@ test('selection offers select all without automatically selecting on entry',asyn
  const h=make(),m=slides();h.a.setCurrent(m);h.a.setSlideSelection(m);
  assert.match(h.a.carouselPickHtml(),/data-a="select-all-pick"/);await h.a.sheetAct('select-all-pick');
  assert.match(h.a.carouselPickHtml(),/5장 선택/);assert.match(h.a.carouselPickHtml(),/data-a="clear-pick"/);
+});
+
+test('post export stays bound to the requested code and preserves raw collected content',()=>{
+ const h=make();h.a.researchStore.A={caption:'첫 줄\n둘째 줄',comments:{rows:[{username:'a',text:'댓글',replies:[{username:'b',text:'답글'}]}],hasMore:true},stt:{text:'음성'},ocr:{text:'사진 글자'}};
+ h.a.researchStore.B={caption:'다른 게시물'};
+ const p=h.a.postMaterial(),t=h.a.postMaterialText(p);
+ assert.equal(p.url,'https://www.instagram.com/p/A/');
+ assert.match(t,/첫 줄\n둘째 줄/);assert.match(t,/일부 수집/);assert.match(t,/↳ @b 답글/);
+ assert.match(t,/음성/);assert.match(t,/사진 글자/);assert.doesNotMatch(t,/다른 게시물/);
+ assert.equal(h.a.postMaterialText(p,'caption'),'첫 줄\n둘째 줄');
+});
+test('empty material does not invent caption, metrics or comments',()=>{
+ const h=make(),p=h.a.postMaterial({code:'R',kind:'reel'});
+ assert.equal(p.caption,null);assert.equal(p.metrics,null);assert.equal(p.comments,null);
+ assert.equal(h.a.postMaterialText(p),'출처: https://www.instagram.com/reel/R/');
 });
