@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -216,4 +216,44 @@ test('a confirmed direct folder save dismisses recovery for the last matching fi
  await assert.rejects(h.a.saveBlob(new Blob(['old']),file,dest(stale),'A'),{name:'InvalidStateError'});
  await h.a.saveBlob(new Blob(['fresh']),file,dest(fresh),'A');
  assert.equal(h.a.preparedHtml(),'');assert.equal(h.a.folderRepairHtml(),'');
+});
+
+test('partial comment refresh preserves older rows and deduplicates overlapping pages',async()=>{
+ let phase=0;
+ const h=make(async url=>{
+  const row=(pk,text)=>({pk,text,user:{username:'reader'}});
+  if(phase===0)return url.includes('min_id=cursor')?json({comments:[row('2','이전 두 번째'),row('3','이전 세 번째')]}):json({comments:[row('1','첫 번째'),row('2','이전 두 번째')],has_more_comments:true,next_min_id:'cursor'});
+  if(url.includes('min_id=retry'))return {ok:false,status:503};
+  return json({comments:[row('1','새 첫 번째')],has_more_comments:true,next_min_id:'retry'});
+ });
+ h.a.setCurrent({code:'A',item:media()});
+ await h.a.collectComments();
+ assert.equal(h.a.researchStore.A.comments.rows.length,3);
+ phase=1;await h.a.collectComments();
+ const c=h.a.researchStore.A.comments;
+ assert.equal(c.hasMore,true);assert.equal(c.received,1);
+ assert.deepEqual(Array.from(c.rows,x=>x.text),['새 첫 번째','이전 두 번째','이전 세 번째']);
+});
+test('a comment request completed after navigation never notifies the new post',async()=>{
+ let finish;
+ const h=make(()=>new Promise(ok=>finish=ok));
+ h.a.setCurrent({code:'A',item:media()});
+ const working=h.a.collectComments();await turn();
+ h.context.location.pathname='/p/B/';h.a.activity.kind='photo';h.a.activity.state='running';h.a.activity.message='사진 저장 중';
+ finish(json({comments:[{pk:'1',text:'A의 댓글'}]}));await working;
+ assert.equal(h.a.researchStore.A.comments.rows.length,1);
+ assert.equal(h.a.researchStore.B,undefined);assert.equal(h.a.activity.message,'사진 저장 중');
+});
+test('audio recognition selects a video in a mixed carousel but OCR keeps the first item',()=>{
+ const h=make(),photo={display_url:'https://fixture.invalid/a.jpg'},video=media(),m={type:'carousel',children:[photo,video]};
+ assert.equal(h.a.researchMedia(m,'stt'),video);assert.equal(h.a.researchMedia(m,'ocr'),photo);
+ assert.equal(h.a.researchMedia({...m,children:[photo]},'stt'),null);
+});
+test('invalid subtitle files cannot replace imported results',()=>{
+ const h=make();assert.throws(()=>h.a.parseResearchFile('stt','WEBVTT\nnot a timed cue','wrong.vtt'),/자막 시간/);
+});
+test('reloading a limited payload does not erase a known caption',()=>{
+ const h=make();h.a.captureCaption({code:'A',item:{caption:{text:'보존할 본문'}}});
+ h.a.captureCaption({code:'A',item:{display_url:'https://fixture.invalid/a.jpg'}});
+ assert.equal(h.a.researchStore.A.caption,'보존할 본문');
 });

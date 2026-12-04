@@ -33,11 +33,17 @@ const measures=[];
 try{
  for(const w of (process.env.IG_QA_WIDTHS||'320,360,390,430').split(',').map(Number)){
   const ctx=await browser.newContext({viewport:{width:w,height:w>360?844:740},deviceScaleFactor:1,isMobile:true,hasTouch:true,locale:'ko-KR',acceptDownloads:true});
-  const page=await ctx.newPage();await page.addInitScript(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(window.__qaBlockAuto&&this.download)return;return click.call(this)}});page.on('pageerror',e=>console.error('page',e));let failed=false,freshSecond=false;
+  const page=await ctx.newPage();await page.addInitScript(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(window.__qaBlockAuto&&this.download)return;return click.call(this)}});page.on('pageerror',e=>console.error('page',e));let failed=false,freshSecond=false,commentRefresh=0;
   page.setDefaultTimeout(4500);
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
-    if(u.origin===url&&u.pathname==='/api/v1/media/11/comments/')return route.fulfill({json:{comments:[{pk:'1',text:'가격이 궁금해요',user:{username:'reader'},preview_child_comments:[{pk:'2',text:'확인했어요',user:{username:'reply'}}]}],has_more_comments:false}});
+    if(u.origin===url&&u.pathname==='/api/v1/media/11/comments/'){
+      const later=u.searchParams.get('min_id');
+      if(later==='failed-page')return route.fulfill({status:503,body:'unavailable'});
+      if(later==='next-page')return route.fulfill({json:{comments:[{pk:'1',text:'가격이 궁금해요',user:{username:'reader'}},{pk:'3',text:'이전 페이지 댓글',user:{username:'older'}}]}});
+      const refresh=++commentRefresh>1;
+      return route.fulfill({json:{comments:[{pk:'1',text:'가격이 궁금해요',user:{username:'reader'},preview_child_comments:[{pk:'2',text:'확인했어요',user:{username:'reply'}}]}],has_more_comments:true,next_min_id:refresh?'failed-page':'next-page'}});
+    }
     if(u.origin===url&&u.pathname==='/graphql/query/'){
        const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
        return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,caption:post==='LONG'?{text:'신청은 12000원이에요.'}:null,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
@@ -93,6 +99,12 @@ try{
     await tabList.getByRole('tab',{name:'댓글',exact:true}).tap();
     await box.getByRole('button',{name:'댓글 가져오기',exact:true}).tap();
     await box.getByText(/확인했어요/).waitFor();
+    await box.getByText('이전 페이지 댓글',{exact:true}).waitFor();
+    await box.getByRole('button',{name:'댓글 다시 가져오기',exact:true}).tap();
+    await box.getByText('댓글 일부만 가져왔어요.',{exact:true}).waitFor();
+    await box.getByText('이전 페이지 댓글',{exact:true}).waitFor();
+    assert.equal(await box.getByText(/가격이 궁금해요/).count(),1);
+
     await tabList.getByRole('tab',{name:'저장',exact:true}).tap();
     await box.getByRole('button',{name:'저장 위치 변경',exact:true}).tap();
     await box.getByRole('heading',{name:'저장 위치',exact:true}).waitFor();
@@ -335,6 +347,23 @@ try{
     const received=await dl;const file=join(output,'reel.mp4');await received.saveAs(file);assert.deepEqual(await readFile(file),reelFixture);
     await page.getByRole('button',{name:'음원·표지',exact:true}).tap();
     for(const name of ['영상 저장','음원 저장','표지 저장','3종 저장']){const item=page.getByRole('button',{name,exact:true});await item.waitFor();const dims=await item.evaluate(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,client:e.clientHeight,scroll:e.scrollHeight,wrap:getComputedStyle(e).whiteSpace}));assert.ok(dims.h>=44&&dims.w>=72&&dims.scroll<=dims.client+1&&dims.wrap==='nowrap',name+' '+JSON.stringify(dims))}
+    if(w===320){
+      let recognitionCalls=0;
+      await ctx.route('https://raw.githack.com/sunsee83/open_lab/**',async route=>{
+        const resultText='테스트 음성 인식 결과 '+(++recognitionCalls);
+        await route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><script>const token=location.hash.slice(1),target='https://www.instagram.com';
+        addEventListener('message',e=>{if(e.origin!==target||e.data?.type!=='RI_RESEARCH_INPUT'||e.data.kind!=='stt'||e.data.token!==token||!(e.data.blob instanceof Blob))return;setTimeout(()=>opener.postMessage({type:'RI_RESEARCH_RESULT',token,kind:'stt',result:{text:'${resultText}',chunks:[{start:0,end:1,text:'${resultText}'}]}},target),150)});
+        opener.postMessage({type:'RI_RESEARCH_READY',token},target);</script>`});
+      });
+      await box.getByRole('tab',{name:'본문',exact:true}).tap();
+      for(let run=0;run<2;run++){
+        await box.getByRole('button',{name:'음성 인식',exact:true}).tap();
+        await box.getByText('인식 완료',{exact:true}).waitFor();
+        try{await box.getByText('테스트 음성 인식 결과 '+(run+1),{exact:true}).first().waitFor()}catch(e){console.error(await box.innerText());throw e}
+        assert.equal(await box.getByRole('button',{name:'음성 인식',exact:true}).isEnabled(),true,'button re-enables after result and can run again');
+      }
+      await box.getByRole('tab',{name:'저장',exact:true}).tap();
+    }
     if(w===430){
       const dlAudio=page.waitForEvent('download');await page.getByRole('button',{name:'음원 저장',exact:true}).tap();
       const audio=join(output,'reel.m4a');await (await dlAudio).saveAs(audio);assert.deepEqual(await readFile(audio),audioFixture);
@@ -400,6 +429,21 @@ try{
     assert.equal(await body.evaluate(e=>e.scrollTop),0);
     await box.getByRole('tab',{name:'분석',exact:true}).tap();
     await box.getByRole('tabpanel',{name:'분석'}).getByText('12000원',{exact:true}).last().waitFor();
+    await box.getByRole('tab',{name:'본문',exact:true}).tap();
+    const chooser=page.waitForEvent('filechooser');
+    await box.getByRole('button',{name:'음성 결과 가져오기',exact:true}).tap();
+    await (await chooser).setFiles({name:'example.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,500 --> 00:00:02,000\n링크를 확인하세요.\n')});
+    await box.getByText('결과 파일을 가져왔어요.',{exact:true}).waitFor();
+    await box.getByRole('tab',{name:'분석',exact:true}).tap();
+    await box.getByRole('heading',{name:'첫 3초 음성'}).waitFor();
+    assert.ok(await box.getByText('링크를 확인하세요.',{exact:true}).count()>=1);
+    await box.getByRole('tab',{name:'본문',exact:true}).tap();
+    const invalid=page.waitForEvent('filechooser');
+    await box.getByRole('button',{name:'음성 결과 가져오기',exact:true}).tap();
+    await (await invalid).setFiles({name:'bad.vtt',mimeType:'text/plain',buffer:Buffer.from('WEBVTT\nno cues')});
+    await page.locator('#ri98-toast').getByText(/자막 시간이나 문장/).waitFor();
+    assert.ok(await box.getByText('링크를 확인하세요.',{exact:true}).count()>=1,'invalid import must leave last good result');
+
 
   }
   measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,earlyFolderFailureRecoveredFiles:w===390?5:null,nativeWhole:w===360?3:null,profileReel:w===430||w===320?true:null,reelAudioCoverBundle:w===430?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
