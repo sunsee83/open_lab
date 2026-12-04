@@ -1,0 +1,30 @@
+name: Instagram bookmarklet regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'bookmarklets/instagram/current.js'
+      - 'bookmarklets/instagram/bridge-stable.svg'
+      - 'bookmarklets/instagram/bookmarklet-url.txt'
+      - 'tests/instagram-bookmarklet.test.cjs'
+      - 'tests/fixtures/instagram-ri/**'
+      - '.github/workflows/instagram-bookmarklet-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: instagram-bookmarklet-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax and run existing Node regression tests
+        run: |
+          node --check bookmarklets/instagram/current.js
+          node --test tests/instagram-bookmarklet.test.cjs
