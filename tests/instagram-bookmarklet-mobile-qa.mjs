@@ -18,6 +18,7 @@ const host=createServer((req,res)=>{
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
  if(/^\/p\/(NATIVE|TRUNCATED|SHORT)\/\?/.test(req.url))return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}.root{position:relative;width:100%;height:270px}.scroller{display:block;overflow:auto;width:100%;height:250px}ul{display:flex;list-style:none;padding:0;margin:0}li{flex:0 0 100%;height:250px}li img{width:100%;height:250px}.prev,.next{position:absolute;top:104px}.prev{left:12px}.next{right:12px}</style><main><div class="root"><div class="scroller" role="presentation"><ul>'+[1,2,3].map(i=>'<li><img alt="현재 게시물 사진 '+i+'" src="https://scontent.qa.cdninstagram.com/'+i+'.jpg"></li>').join('')+'</ul></div><button class="prev" aria-label="Go back">‹</button><button class="next" aria-label="Next">›</button></div></main><script>let i=Number(new URLSearchParams(location.search).get("img_index")||1);const sc=document.querySelector(".scroller"),p=document.querySelector(".prev"),n=document.querySelector(".next");const go=(j)=>{i=j;sc.scrollLeft=sc.clientWidth*(i-1);history.replaceState(null,"","?img_index="+i);p.hidden=i===1;n.hidden=i===3||(location.pathname.includes("SHORT")&&i===2)};p.onclick=()=>go(i-1);n.onclick=()=>go(i+1);go(i);</script><script src="/current.js"></script>');
  if(req.url==='/reels/')return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}section{position:absolute;inset:85px 0 auto;min-height:420px}video{width:100%;height:410px;background:#444}#near{top:-510px}#near video{height:670px}</style><main><section id="near"><a href="/sample/reel/Rwrong/">다른 릴스</a><video></video></section><section id="active"><a href="/sample/reel/R/">보고 있는 릴스</a><video></video></section></main><script src="/current.js"></script>`);
+ if(req.url==='/p/MISSING/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main>미디어 없는 테스트 게시물</main><script src="/current.js"></script>');
  if(req.url==='/sample/reel/R/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}video{width:100%;height:490px;background:#111}aside{position:fixed;right:10px;bottom:86px}button{width:44px;height:44px}</style><main><video controls></video><aside><button aria-label="Share">S</button></aside></main><script src="/current.js"></script>');
  if(req.url==='/sample/p/DOM/'){
   return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}main{padding:15px}.slides{display:flex;overflow:auto;width:100%;height:280px}.slides img{flex:0 0 100%;width:100%;height:280px}.other img{width:100%;height:240px}</style><main><div class="slides" role="presentation"><img alt="현재 사진" src="https://scontent.qa.cdninstagram.com/1.jpg"><img alt="다음 사진" src="https://scontent.qa.cdninstagram.com/2.jpg"></div><a class="other" href="/sample/p/OTHER/"><img alt="추천 게시물" src="https://scontent.qa.cdninstagram.com/3.jpg"></a></main><script src="/current.js"></script>');
@@ -45,7 +46,7 @@ try{
       return route.fulfill({json:{comments:[{pk:'1',text:'가격이 궁금해요',user:{username:'reader'},preview_child_comments:[{pk:'2',text:'확인했어요',user:{username:'reply'}}]}],has_more_comments:true,next_min_id:refresh?'failed-page':'next-page'}});
     }
     if(u.origin===url&&u.pathname==='/graphql/query/'){
-       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
+       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT','MISSING'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
        return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,caption:post==='LONG'?{text:'신청은 12000원이에요.'}:null,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
     }
     if(u.hostname==='qa.invalid'||u.hostname==='scontent.qa.cdninstagram.com'){
@@ -204,15 +205,30 @@ try{
   await launch.tap();await main.tap();
   assert.equal(await disabled.isDisabled(),true);
   if(w===390){
+    const denied=page.waitForResponse(r=>r.url().includes('/graphql/query/')&&r.status()===403);
     await page.goto(url+'/sample/p/DOM/');
-    await launch.tap();
+    await launch.tap();await denied;
     const visible=page.getByRole('button',{name:'현재 사진 저장',exact:true});
-    await visible.waitFor();await visible.tap();
+    await visible.waitFor();
+    await page.getByRole('button',{name:'게시물 정보',exact:true}).tap();
+    await box.getByText('조회·반응 같은 게시물 정보를 확인할 수 없어요.',{exact:true}).waitFor();
+    await box.getByRole('button',{name:'게시물 정보 다시 확인',exact:true}).tap();
+    await box.getByRole('status').getByText('게시물 정보를 확인할 수 없어요.',{exact:true}).waitFor();
+    await box.getByRole('tab',{name:'저장',exact:true}).tap();
+    assert.equal(await box.getByText(/게시물 정보를/).count(),0,'metadata failure must not show on a usable photos tab');
+    await box.getByRole('button',{name:'화면 파일 저장',exact:true}).waitFor();
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    assert.equal(await box.getByText(/게시물 정보를|저장할 파일을 찾지/).count(),0,'no general error if there is a saveable photo');
+    assert.equal(await box.getByRole('button',{name:'다시 확인',exact:true}).count(),0);
+    assert.equal(await visible.isEnabled(),true);
+    await visible.tap();
     await page.getByText('화면에 보이는 파일 다운로드 요청',{exact:true}).waitFor();
     const dl=page.waitForEvent('download');
     await page.getByRole('link',{name:'사진 받기',exact:true}).tap();
     const d=await dl;const file=join(output,'real-structure-photo.jpg');await d.saveAs(file);
     assert.deepEqual(await readFile(file),slideBytes(1));
+    assert.equal(await box.getByRole('status').getByText(/원본|브라우저에 다운로드 요청/).count(),0,'no copy repeated below result');
+    assert.equal(await box.getByText(/게시물 정보를/).count(),0);
     await page.evaluate(()=>{
       window.qaFolder={picks:0,aborts:0,writes:[],finalized:[]};
       window.showDirectoryPicker=async ()=>{
@@ -306,6 +322,12 @@ try{
     assert.ok(verified[1].name.endsWith('_05.jpg'));assert.deepEqual(Buffer.from(verified[1].bytes),slideBytes(5));
     assert.equal(await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).count(),0);
     assert.equal(auto.length,0);freshSecond=false;
+    await page.goto(url+'/p/MISSING/');
+    await launch.tap();
+    await box.getByText('저장할 파일을 찾지 못했어요.',{exact:true}).waitFor();
+    assert.equal(await box.getByRole('button',{name:'다시 확인',exact:true}).isEnabled(),true);
+    assert.equal(await box.getByRole('button',{name:'현재 사진 저장',exact:true}).count(),0);
+
 
 
 
