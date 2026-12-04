@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -404,4 +404,19 @@ test('memory pressure removes other ordinary buffers before folder recovery',()=
  assert.equal(h.a.reservePrepared(256*1024*1024-4,'C'),true);
  assert.equal(h.a.preparedCodes().join(','),'A');assert.equal(h.a.preparedBytes(),4);
  assert.equal(h.a.reservePrepared(256*1024*1024,'C'),false);
+});
+
+test('ZIP-only multi-file mode prepares files without requesting browser downloads',async()=>{
+ const h=make();h.a.setMultiDownload('zip');const dest=await h.a.batchDestination('a.jpg');
+ assert.equal(dest.kind,'archive');await h.a.saveBlob(new Blob(['a']),'a.jpg',dest,'A');
+ assert.equal(h.a.historySummary('A').requested,0);
+ assert.match(h.a.preparedHtml(),/준비된 파일을 눌러 받으세요/);
+ assert.equal(h.a.batchResultLabel(dest),'받기 준비됨');
+ assert.equal(h.store.get('riMultiDownload'),'zip');
+ assert.equal((await h.a.destination('a.jpg')).kind,'default');
+ h.a.setMultiDownload('individual');assert.equal((await h.a.batchDestination('a.jpg')).kind,'default');
+});
+test('ZIP-only multi-file mode does not replace folder destination',async()=>{
+ const h=make(undefined,{riSaveMode:'folder'});h.a.setMultiDownload('zip');
+ assert.equal((await h.a.batchDestination('a.jpg')).kind,'folder-unavailable');
 });
