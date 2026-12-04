@@ -8,6 +8,7 @@ on:
       - 'bookmarklets/instagram/bridge-stable.svg'
       - 'bookmarklets/instagram/bookmarklet-url.txt'
       - 'tests/instagram-bookmarklet.test.cjs'
+      - 'tests/instagram-bookmarklet-mobile-qa.mjs'
       - 'tests/fixtures/instagram-ri/**'
       - '.github/workflows/instagram-bookmarklet-qa.yml'
 permissions:
