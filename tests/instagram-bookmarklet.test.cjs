@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -190,4 +190,30 @@ test('incomplete carousel metadata cannot be saved as the entire post',async()=>
  h.context.showDirectoryPicker=async()=>({getFileHandle:async()=>({createWritable:async()=>({write:async()=>{},close:async()=>{}})})});
  await assert.rejects(h.a.saveCarousel(m),/전체 목록을 받지 못했어요/);
  assert.equal(h.calls(),0);
+});
+
+test('a durable numbered-slide retry retires only that old folder copy',async()=>{
+ const h=make(),written=new Map();
+ const stale={getFileHandle:async()=>({createWritable:async()=>({write:async()=>{},close:async()=>{throw new DOMException('disk changed','InvalidStateError')},abort:async()=>{}})})};
+ const fresh={name:'Downloads',getFileHandle:async name=>({createWritable:async()=>{let draft;return {write:async blob=>{draft=await blob.text()},close:async()=>{written.set(name,draft)}}}})};
+ h.context.indexedDB={open:()=>{const q={result:{transaction(){const tx={objectStore:()=>({put(){}})};queueMicrotask(()=>tx.oncomplete());return tx},close(){}}};queueMicrotask(()=>q.onsuccess());return q}};
+ h.context.showDirectoryPicker=async()=>fresh;
+ const dest=handle=>({kind:'folder',handle,label:'folder'});
+ for(const slot of ['02','05'])await assert.rejects(h.a.saveBlob(new Blob(['old '+slot]),'post_'+slot+'.jpg',dest(stale),'A'),{name:'InvalidStateError'});
+ assert.match(h.a.folderRepairHtml(),/파일 2개/);
+ await h.a.saveBlob(new Blob(['new 02']),'post_02.jpg',dest(fresh),'A');
+ assert.equal(written.get('post_02.jpg'),'new 02');
+ // Recover the other failed slide into the same destination. The first must stay new.
+ await h.a.repairFolder();
+ assert.deepEqual([...written],[['post_02.jpg','new 02'],['post_05.jpg','old 05']]);
+ assert.equal(h.a.preparedHtml(),'');assert.equal(h.a.folderRepairHtml(),'');
+});
+test('a confirmed direct folder save dismisses recovery for the last matching file',async()=>{
+ const h=make(),file='post_02.jpg';
+ const stale={getFileHandle:async()=>{throw new DOMException('disk changed','InvalidStateError')}};
+ const fresh={getFileHandle:async()=>({createWritable:async()=>({write:async()=>{},close:async()=>{}})})};
+ const dest=handle=>({kind:'folder',handle,label:'folder'});
+ await assert.rejects(h.a.saveBlob(new Blob(['old']),file,dest(stale),'A'),{name:'InvalidStateError'});
+ await h.a.saveBlob(new Blob(['fresh']),file,dest(fresh),'A');
+ assert.equal(h.a.preparedHtml(),'');assert.equal(h.a.folderRepairHtml(),'');
 });

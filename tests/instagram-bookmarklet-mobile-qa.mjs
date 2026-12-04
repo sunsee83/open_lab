@@ -33,7 +33,7 @@ const measures=[];
 try{
  for(const w of (process.env.IG_QA_WIDTHS||'320,360,390,430').split(',').map(Number)){
   const ctx=await browser.newContext({viewport:{width:w,height:w>360?844:740},deviceScaleFactor:1,isMobile:true,hasTouch:true,locale:'ko-KR',acceptDownloads:true});
-  const page=await ctx.newPage();await page.addInitScript(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(window.__qaBlockAuto&&this.download)return;return click.call(this)}});page.on('pageerror',e=>console.error('page',e));let failed=false;
+  const page=await ctx.newPage();await page.addInitScript(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(window.__qaBlockAuto&&this.download)return;return click.call(this)}});page.on('pageerror',e=>console.error('page',e));let failed=false,freshSecond=false;
   page.setDefaultTimeout(4500);
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
@@ -45,7 +45,7 @@ try{
       if(u.pathname==='/reel.m4a')return route.fulfill({status:200,contentType:'audio/mp4',headers:{'access-control-allow-origin':'*'},body:audioFixture});
       if(u.pathname==='/reel.mp4')return route.fulfill({status:200,contentType:'video/mp4',headers:{'access-control-allow-origin':'*'},body:reelFixture});
       if(failed&&u.pathname==='/5.jpg')return route.fulfill({status:404,headers:{'access-control-allow-origin':'*'},body:'not found'});
-      return route.fulfill({status:200,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:slideBytes(Number(u.pathname.slice(1).split('.')[0]))});
+      return route.fulfill({status:200,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:slideBytes(freshSecond&&u.pathname==='/2.jpg'?12:Number(u.pathname.slice(1).split('.')[0]))});
     }
     if(u.origin===url){const fixture=await fetch(local+u.pathname+u.search);return route.fulfill({status:fixture.status,contentType:fixture.headers.get('content-type'),body:Buffer.from(await fixture.arrayBuffer())})}
     return route.abort();
@@ -215,6 +215,47 @@ try{
     assert.equal(files.length,5);
     for(let i=0;i<5;i++){assert.ok(files[i].name.endsWith('_0'+(i+1)+'.jpg'));assert.deepEqual(Buffer.from(files[i].bytes),slideBytes(i+1))}
     assert.equal(auto.length,0);
+    await page.goto(url+'/p/RERETRY/');
+    await page.evaluate(()=>{
+      let picks=0;
+      window.showDirectoryPicker=async()=>{
+        if(++picks>1)return navigator.storage.getDirectory();
+        // Simulate the disconnected folder twice without overwriting any real test files.
+        return {name:'stale',queryPermission:async()=> 'granted',getFileHandle:async()=>{throw new DOMException('disk changed','InvalidStateError')}};
+      };
+    });
+    await launch.tap();
+    await page.getByRole('button',{name:'저장 위치 변경',exact:true}).tap();
+    await page.locator('[data-a="folder"]').tap();
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    await page.getByRole('button',{name:'사진 골라 저장',exact:true}).tap();
+    await page.getByRole('button',{name:'2번 사진',exact:true}).tap();
+    await page.getByRole('button',{name:'5번 사진',exact:true}).tap();
+    await page.getByRole('button',{name:'2장 저장',exact:true}).tap();
+    await page.getByText('슬라이드 저장 실패',{exact:true}).waitFor();
+    await page.getByText('받아둔 파일 2개를 새로 고른 폴더에 저장해요.',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    await page.getByRole('button',{name:'저장 위치 변경',exact:true}).tap();
+    await page.locator('[data-a="folder"]').tap();
+    await page.getByRole('button',{name:'뒤로',exact:true}).tap();
+    freshSecond=true;
+    await page.getByRole('button',{name:'저장 옵션',exact:true}).tap();
+    await page.locator('[data-a="slide-1"]').tap();
+    await page.getByText('사진·영상 2번 저장 완료',{exact:true}).waitFor();
+    await page.getByText('받아둔 파일 1개를 새로 고른 폴더에 저장해요.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'2번 사진 받기',exact:true}).count(),0);
+    await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).tap();
+    await page.getByText('1개 파일 저장 완료',{exact:true}).waitFor();
+    const verified=await page.evaluate(async()=>{
+      const dir=await navigator.storage.getDirectory(),out=[];
+      for await(const [name,handle] of dir.entries())if(name.includes('_RERETRY_'))out.push({name,bytes:[...new Uint8Array(await (await handle.getFile()).arrayBuffer())]});
+      return out.sort((a,b)=>a.name.localeCompare(b.name));
+    });
+    assert.equal(verified.length,2);
+    assert.ok(verified[0].name.endsWith('_02.jpg'));assert.deepEqual(Buffer.from(verified[0].bytes),slideBytes(12));
+    assert.ok(verified[1].name.endsWith('_05.jpg'));assert.deepEqual(Buffer.from(verified[1].bytes),slideBytes(5));
+    assert.equal(await page.getByRole('button',{name:'폴더 다시 선택하고 저장',exact:true}).count(),0);
+    assert.equal(auto.length,0);freshSecond=false;
 
 
 

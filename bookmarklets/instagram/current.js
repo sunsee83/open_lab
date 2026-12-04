@@ -1,10 +1,10 @@
 (()=>{
 'use strict';
-const K='__RISAVE0917',V='0.9.17';
+const K='__RISAVE0918',V='0.9.18';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(const k of [K,'__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
+for(const k of [K,'__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
@@ -189,11 +189,19 @@ async function saveBlob(blob,name,dest,sourceCode=''){
  live();dest=dest||await destination(name);live();
  if(dest.kind==='folder-unavailable'){if(sourceCode&&sourceCode===currentId()?.code&&rememberDownload(blob,name,sourceCode,true))throw dest.error;throw Error(dest.error.message+' 파일을 미리 보관하지 못했어요.')}
  if(dest.kind==='folder'||dest.kind==='file'){
+  const pending=dest.kind==='folder'&&sourceCode?preparedDownloads.get(name):null;
   let w,stage='파일 열기';
   try{
    const f=dest.kind==='folder'?await dest.handle.getFileHandle(name,{create:true}):dest.handle;
    if(dest.kind==='file'){const wanted=name.match(/\.([^.]+)$/)?.[1],actual=f.name?.match(/\.([^.]+)$/)?.[1]?.toLowerCase();if(wanted&&actual&&actual!==wanted&&!(wanted==='jpg'&&actual==='jpeg'))throw Error('원본 형식은 '+wanted.toUpperCase()+'입니다. 파일 확장자를 맞춰 다시 선택해주세요.')}
-   live();stage='쓰기 시작';w=await f.createWritable();live();stage='파일 쓰기';await w.write(blob);live();stage='저장 확정';await w.close();return dest.label;
+   live();stage='쓰기 시작';w=await f.createWritable();live();stage='파일 쓰기';await w.write(blob);live();stage='저장 확정';await w.close();
+   if(pending?.folderRetry&&pending.code===sourceCode&&preparedDownloads.get(name)===pending){
+    preparedDownloads.delete(name);URL.revokeObjectURL(pending.url);
+    if(folderIssue?.code===sourceCode&&![...preparedDownloads.values()].some(x=>x.code===sourceCode&&x.folderRetry)){
+     if(folderIssue.unprepared)folderIssue.reconnected=true;else folderIssue=null;
+    }
+   }
+   return dest.label;
   }catch(e){if(w)try{await w.abort()}catch{};if(dest.kind==='folder')throw folderFailure(e,stage,{handle:dest.handle,blob,name,code:sourceCode});throw e}
  }
  if(sourceCode&&currentId()?.code===sourceCode)rememberDownload(blob,name,sourceCode);requestBrowserDownload(blob,name);return '브라우저에 다운로드 요청';
@@ -201,7 +209,7 @@ async function saveBlob(blob,name,dest,sourceCode=''){
 function requestBrowserDownload(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.setAttribute('data-ri-owned','');a.href=u;a.download=name;document.body.appendChild(a);try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
 function clearPreparedArchive(){if(preparedArchive)URL.revokeObjectURL(preparedArchive.url);preparedArchive=null}
 function clearPreparedDownloads(){folderIssue=null;clearPreparedArchive();for(const x of preparedDownloads.values())URL.revokeObjectURL(x.url);preparedDownloads.clear()}
-function rememberDownload(blob,name,code,folderRetry=false){const old=preparedDownloads.get(name);const used=[...preparedDownloads.values()].reduce((sum,x)=>sum+x.size,0)-(old?.size||0);if(used+blob.size>256*1024*1024)return false;if(old)URL.revokeObjectURL(old.url);preparedDownloads.set(name,{url:URL.createObjectURL(blob),size:blob.size,code,blob,folderRetry});return true}
+function rememberDownload(blob,name,code,folderRetry=false){const old=preparedDownloads.get(name);const used=[...preparedDownloads.values()].reduce((sum,x)=>sum+x.size,0)-(old?.size||0);if(used+blob.size>256*1024*1024)return false;if(old)URL.revokeObjectURL(old.url);preparedDownloads.set(name,{url:URL.createObjectURL(blob),size:blob.size,code,blob,folderRetry:folderRetry||!!(old?.code===code&&old.folderRetry)});return true}
 const zipCrcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0});
 function zipCrc32(bytes){let c=0xffffffff;for(const byte of bytes)c=(c>>>8)^zipCrcTable[(c^byte)&255];return (c^0xffffffff)>>>0}
 async function makeStoredZip(files){
@@ -229,7 +237,7 @@ async function prepareCarouselArchive(m,names,selected){
  clearPreparedArchive();preparedArchive={url:URL.createObjectURL(blob),code:m.code,name:base(m)+(selected?'_선택.zip':'_전체.zip'),count:files.length};
 }
 function downloadNameLabel(name){const m=name.match(/_(\d+)\.(jpg|png|webp|avif|mp4)$/i);if(m)return Number(m[1])+'번 '+(m[2].toLowerCase()==='mp4'?'영상 받기':'사진 받기');return (name.endsWith('.mp4')?'동영상':name.endsWith('.m4a')?'음원':'사진')+' 받기'}
-function folderRepairHtml(){const code=currentId()?.code;if(!code||folderIssue?.code!==code||saveJob)return'';const count=[...preparedDownloads.values()].filter(x=>x.code===code&&x.folderRetry).length;const action=count?'폴더 다시 선택하고 저장':'폴더 다시 선택';return '<div class="ri98-folder-fix"><button type="button" data-a="repair-folder" '+(typeof showDirectoryPicker!=='function'?'disabled':'')+'>'+action+'</button><small>'+(count?'받아둔 파일 '+count+'개를 새로 고른 폴더에 저장해요.':'폴더를 고른 뒤 저장 버튼을 다시 누르세요.')+'</small>'+(!count?'<button type="button" data-a="repair-default">기본 다운로드로 전환</button>':'')+'</div>'}
+function folderRepairHtml(){const code=currentId()?.code;if(!code||folderIssue?.code!==code||saveJob)return'';const count=[...preparedDownloads.values()].filter(x=>x.code===code&&x.folderRetry).length;if(!count&&folderIssue.reconnected)return '<div class="ri98-folder-fix"><small>'+folderIssue.unprepared+'개는 파일을 받아오지 못했어요. 저장되지 않은 항목을 다시 시도해주세요.</small></div>';const action=count?'폴더 다시 선택하고 저장':'폴더 다시 선택';return '<div class="ri98-folder-fix"><button type="button" data-a="repair-folder" '+(typeof showDirectoryPicker!=='function'?'disabled':'')+'>'+action+'</button><small>'+(count?'받아둔 파일 '+count+'개를 새로 고른 폴더에 저장해요.':'폴더를 고른 뒤 저장 버튼을 다시 누르세요.')+'</small>'+(!count?'<button type="button" data-a="repair-default">기본 다운로드로 전환</button>':'')+'</div>'}
 async function repairFolder(){
  const code=currentId()?.code,unprepared=folderIssue?.code===code?folderIssue.unprepared||0:0;
  const handle=await chooseDir();if(!code||currentId()?.code!==code)return;
@@ -241,8 +249,8 @@ async function repairFolder(){
  try{
   for(const [name,x] of pending){
    if(currentId()?.code!==code)throw abortError('다른 게시물로 이동했습니다');
+   if(preparedDownloads.get(name)!==x)continue;
    await saveBlob(x.blob,name,dest,code);
-   URL.revokeObjectURL(x.url);preparedDownloads.delete(name);
    const slot=name.match(/_(\d+)\.[^.]+$/);
    if(slot&&slideSelection?.code===code)slideSelection.indexes.delete(Number(slot[1])-1);
    done++;
