@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -437,4 +437,20 @@ test('carousel OCR refuses incomplete slide lists and excludes results after reo
  const h=make(),m=slides();assert.throws(()=>h.a.ocrPlan({...m,item:{carousel_media_count:6}}),/전체 사진 목록/);
  h.a.mergeOcrSlide(m,h.a.ocrPlan(m,[0])[0],{text:'첫 장'});
  assert.equal(h.a.matchingOcrRows({...m,children:[...m.children].reverse()},h.a.researchStore.A.ocrBatch).length,0);
+});
+
+test('bundle includes only selected collected data and reports missing or partial entries',async()=>{
+ const h=make(),p={code:'A',url:'https://www.instagram.com/p/A/',caption:'원문',metrics:null,comments:{rows:[{username:'u',text:'댓글'}],hasMore:true},ocr:null,stt:{text:'음성'}};
+ const pack=h.a.bundleTextEntries(p,['caption','metrics','comments']);
+ assert.deepEqual(Array.from(pack.files,x=>x.name),['출처.txt','본문.txt','댓글.txt','댓글.json']);
+ assert.equal(pack.sections.metrics.state,'missing');
+ assert.equal(pack.sections.comments.state,'partial');
+ assert.equal(await pack.files[1].blob.text(),'원문');
+ assert.equal(pack.sections.stt,undefined);
+});
+test('bundle source media requires complete verified post list',()=>{
+ const h=make(),m=slides(),p={code:'A'};
+ assert.equal(h.a.bundleAvailability(p,m,'media'),'수집 가능');
+ assert.equal(h.a.bundleAvailability(p,{...m,item:{carousel_media_count:8}},'media'),'원본 정보 미확인');
+ assert.deepEqual(Array.from(h.a.bundleFields(['unknown','ocr','caption','caption'])),['caption','ocr']);
 });
