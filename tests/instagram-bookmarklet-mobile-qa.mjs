@@ -37,9 +37,10 @@ try{
   page.setDefaultTimeout(4500);
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
+    if(u.origin===url&&u.pathname==='/api/v1/media/11/comments/')return route.fulfill({json:{comments:[{pk:'1',text:'가격이 궁금해요',user:{username:'reader'},preview_child_comments:[{pk:'2',text:'확인했어요',user:{username:'reply'}}]}],has_more_comments:false}});
     if(u.origin===url&&u.pathname==='/graphql/query/'){
        const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
-       return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
+       return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,caption:post==='LONG'?{text:'신청은 12000원이에요.'}:null,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
     }
     if(u.hostname==='qa.invalid'||u.hostname==='scontent.qa.cdninstagram.com'){
       if(u.pathname==='/reel.m4a')return route.fulfill({status:200,contentType:'audio/mp4',headers:{'access-control-allow-origin':'*'},body:audioFixture});
@@ -62,6 +63,43 @@ try{
   const pos=await main.boundingBox(),other=await page.getByRole('button',{name:'전체 저장',exact:true}).boundingBox();assert.ok(pos.height>=44&&pos.width>=44&&pos.x>other.x+other.width);
   await page.getByRole('button',{name:'게시물 정보',exact:true}).tap();
   await page.getByRole('heading',{name:'게시물 정보',exact:true}).waitFor();
+  const expectedTabs=['요약','본문','댓글','분석','저장'];
+  const expectedHeadings=['게시물 한눈에 보기','본문과 인식 결과','댓글과 답글','문구 살펴보기','저장할 파일 고르기'];
+  const tabList=box.getByRole('tablist',{name:'게시물 정보 메뉴'});
+  const baseBox=await box.boundingBox();
+  assert.deepEqual(await tabList.getByRole('tab').allTextContents(),expectedTabs);
+  for(const [i,name] of expectedTabs.entries()){
+    const tab=tabList.getByRole('tab',{name,exact:true});await tab.tap();
+    const panel=box.getByRole('tabpanel',{name,exact:true});
+    await panel.getByRole('heading',{name:expectedHeadings[i],exact:true}).waitFor();
+    await box.getByRole('heading',{name:'게시물 정보',exact:true}).waitFor();
+    assert.equal(await tab.getAttribute('aria-selected'),'true');
+    assert.equal(await tabList.locator('[aria-selected="true"]').count(),1);
+    assert.ok((await tab.boundingBox()).height>=44);
+    assert.deepEqual(await box.boundingBox(),baseBox,'keep the exact panel rectangle across all tabs');
+    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'no horizontal overflow in '+name);
+    assert.equal(await panel.locator('.ri98-research-grid').count(),i===0?1:0,'metrics belong only on Summary');
+    if(w===320)await page.screenshot({path:join(output,'탭_'+i+'_'+name+'.png')});
+  }
+  if(w===320){
+    await tabList.getByRole('tab',{name:'저장',exact:true}).press('Home');
+    assert.equal(await tabList.getByRole('tab',{name:'요약',exact:true}).getAttribute('aria-selected'),'true');
+    await tabList.getByRole('tab',{name:'요약',exact:true}).press('ArrowRight');
+    assert.equal(await tabList.getByRole('tab',{name:'본문',exact:true}).getAttribute('aria-selected'),'true');
+    await tabList.getByRole('tab',{name:'분석',exact:true}).tap();
+    await box.getByRole('heading',{name:'아직 분석할 글이 없어요'}).waitFor();
+    await box.getByRole('button',{name:'본문 탭 열기'}).tap();
+    await box.getByRole('tabpanel',{name:'본문',exact:true}).waitFor();
+    await tabList.getByRole('tab',{name:'댓글',exact:true}).tap();
+    await box.getByRole('button',{name:'댓글 가져오기',exact:true}).tap();
+    await box.getByText(/확인했어요/).waitFor();
+    await tabList.getByRole('tab',{name:'저장',exact:true}).tap();
+    await box.getByRole('button',{name:'저장 위치 변경',exact:true}).tap();
+    await box.getByRole('heading',{name:'저장 위치',exact:true}).waitFor();
+    await box.getByRole('button',{name:'뒤로',exact:true}).tap();
+    await box.getByRole('tabpanel',{name:'저장',exact:true}).waitFor();
+  }
+  await tabList.getByRole('tab',{name:'요약',exact:true}).tap();
   if(w===390)await page.screenshot({path:join(output,'상세_390.png')});const detail=await box.evaluate(analyze);for(const k of ['left','right','bottom'])assert.equal(detail[k],compact[k],k);
   assert.equal(detail.overflow,false);
   await page.getByRole('button',{name:'뒤로',exact:true}).tap();
@@ -355,11 +393,14 @@ try{
     const body=page.locator('.ri98-detail-body');
     await body.evaluate(e=>{e.scrollTop=e.scrollHeight});
     assert.ok(await body.evaluate(e=>e.scrollTop)>150);
-    assert.equal(await box.getByRole('button',{name:'본문',exact:true}).count(),1);
-    await box.getByRole('button',{name:'본문',exact:true}).tap();
+    assert.equal(await box.getByRole('tab',{name:'본문',exact:true}).count(),1);
+    await box.getByRole('tab',{name:'본문',exact:true}).tap();
     assert.equal(await body.evaluate(e=>e.scrollTop),0,'tabs start at the top of the new tab');
     await box.locator('[data-tab="media"]').tap();
     assert.equal(await body.evaluate(e=>e.scrollTop),0);
+    await box.getByRole('tab',{name:'분석',exact:true}).tap();
+    await box.getByRole('tabpanel',{name:'분석'}).getByText('12000원',{exact:true}).last().waitFor();
+
   }
   measures.push({width:w,whole:w===430?5:null,manualWhenAutoBlocked:w===320?2:null,visibleUnderMetadata403:w===390?true:null,folderInvalidStateRecovered:w===390?true:null,distinctVisibleSlideFiles:w===390?2:null,earlyFolderFailureRecoveredFiles:w===390?5:null,nativeWhole:w===360?3:null,profileReel:w===430||w===320?true:null,reelAudioCoverBundle:w===430?true:null,button:Math.round(pos.height),pickButton:Math.round(selBox.height),bottomGap:compact.bar-compact.bottom,samePanel:true,layoutAndTouch:true,downloads:w===390?2:w===360?1:null,retry:w===360?true:null});
   await ctx.close();
