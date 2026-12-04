@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -293,4 +293,48 @@ test('screen save retains quality information and empty download details are omi
  h.a.activitySet('photo','success','사진 다운로드 요청','photo.jpg');
  assert.doesNotMatch(h.a.activityHtml(true,false),/<small>/);
  assert.match(h.a.storageHtml(),/data-a="folder"[^>]*disabled/);
+});
+
+test('the active reel fallback rejects different reel and invalid media URLs',()=>{
+ const h=make(),id={kind:'reel',code:'R'},root=(v,code='R')=>({querySelectorAll:q=>q==='video'?[v]:q==='a[href]'?[{getAttribute:()=>'/reel/'+code+'/'}]:[]});
+ assert.equal(h.a.screenMediaUrl(''), '');
+ assert.equal(h.a.screenMediaUrl('https://www.instagram.com/p/A/'), '');
+ assert.equal(h.a.screenMediaUrl('https://example.org/video.mp4'), '');
+ assert.equal(h.a.reelScreenMedia(root({currentSrc:'https://video.cdninstagram.com/v.mp4'}),id).video,true);
+ assert.equal(h.a.reelScreenMedia(root({currentSrc:'blob:fake',poster:'https://img.cdninstagram.com/p.jpg'}),id).video,false);
+ assert.equal(h.a.reelScreenMedia(root({currentSrc:'https://video.cdninstagram.com/v.mp4'},'WRONG'),id),null);
+ assert.equal(h.a.reelScreenMedia(root({currentSrc:'blob:fake'}),id),null);
+});
+test('changing the save location clears obsolete recovery warnings, not prepared files',async()=>{
+ const h=make(undefined,{riSaveMode:'folder'}),d=await h.a.destination('a.jpg');
+ await assert.rejects(h.a.saveBlob(new Blob(['photo']),'a.jpg',d,'A'));
+ assert.match(h.a.preparedHtml(),/폴더에 저장하지 못한 파일/);
+ h.a.setMode('default');
+ assert.equal(h.a.folderRepairHtml(),'');
+ assert.doesNotMatch(h.a.preparedHtml(),/폴더에 저장하지 못한 파일/);
+ assert.match(h.a.preparedHtml(),/사진 받기/);
+});
+test('one selected slide opens the file picker rather than the folder picker',async()=>{
+ const h=make(async()=>jpegFixture(),{riSaveMode:'prompt'}),written=[];
+ h.context.showDirectoryPicker=async()=>{throw Error('unexpected folder picker')};
+ h.context.showSaveFilePicker=async options=>({name:options.suggestedName,createWritable:async()=>({write:async()=>written.push(options.suggestedName),close:async()=>{}})});
+ const m=slides();h.a.setCurrent(m);h.a.setSlideSelection(m,1);await h.a.saveSelectedCarousel();
+ assert.deepEqual(written,['IG_A_02.jpg']);
+});
+test('partial ZIP includes only prepared files and is not named whole-post ZIP',async()=>{
+ const h=make(),m=slides();
+ h.a.rememberDownload(new Blob(['one']),'IG_A_01.jpg','A');
+ h.a.rememberDownload(new Blob(['three']),'IG_A_03.jpg','A');
+ await h.a.prepareCarouselArchive(m,['IG_A_01.jpg','IG_A_03.jpg'],false,true);
+ assert.match(h.a.preparedHtml(),/IG_A_일부\.zip/);
+ assert.match(h.a.preparedHtml(),/받아온 2개 한 번에 받기/);
+ assert.doesNotMatch(h.a.preparedHtml(),/IG_A_전체\.zip/);
+ h.a.clearPreparedDownloads();
+});
+test('metadata retry shows loading rather than the previous failure',()=>{
+ const h=make();h.a.failures.set('A',{at:Date.now(),error:Error('offline')});
+ h.a.researchActivity('A','resolve','running','게시물 정보 확인 중');
+ assert.match(h.a.contentCompactHtml(),/저장할 파일을 찾는 중이에요/);
+ assert.match(h.a.contentCompactHtml(),/data-a="retry" disabled>확인 중/);
+ assert.doesNotMatch(h.a.contentCompactHtml(),/저장할 파일을 찾지 못했어요/);
 });
