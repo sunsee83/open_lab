@@ -46,7 +46,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: Run existing mobile viewport fixtures
         env:
-          IG_QA_FONT: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+          IG_QA_CHROMIUM: /usr/bin/google-chrome
         run: node tests/instagram-bookmarklet-mobile-qa.mjs
       - name: Upload mobile QA screenshots
         if: always()

@@ -27,10 +27,9 @@ const host=createServer((req,res)=>{
 });
 await new Promise(resolve=>host.listen(0,'127.0.0.1',resolve));
 const local='http://127.0.0.1:'+host.address().port; const url='https://www.instagram.com';
-// The runner may lack Korean glyphs even when layout assertions pass.
-const chromiumPath=await chromium.executablePath();
-if(process.env.IG_QA_FONT)await chromium.font(process.env.IG_QA_FONT);
-const browser=await pw.launch({args:chromium.args,executablePath:chromiumPath,headless:true});
+// A system Chrome can use installed Korean fonts; retain the existing packaged Chromium fallback.
+const systemChrome=process.env.IG_QA_CHROMIUM;
+const browser=await pw.launch({args:systemChrome?['--no-sandbox','--disable-dev-shm-usage']:chromium.args,executablePath:systemChrome||await chromium.executablePath(),headless:true,...(systemChrome?{env:{...process.env,FONTCONFIG_PATH:'/etc/fonts',FONTCONFIG_FILE:'/etc/fonts/fonts.conf'}}:{})});
 const output=await mkdtemp(join(tmpdir(),'instagram-mobile-qa-'));
 function analyze(e){const p=e.getBoundingClientRect(),b=e.ownerDocument.querySelector('nav').getBoundingClientRect();return {left:Math.round(p.left),right:Math.round(p.right),bottom:Math.round(p.bottom),bar:Math.round(b.top),height:Math.round(p.height),width:e.ownerDocument.defaultView.innerWidth,overflow:e.scrollWidth>e.clientWidth+1};}
 const measures=[];
