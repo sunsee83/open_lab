@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability','slideChoiceRows','sheetViewHtml','accountBaseline','metricEvidenceHtml','metricValues','currentModel','sheetKey','captureSheetInteraction','restoreSheetInteraction','typeLabel','mediaTab','saveHistoryHtml','batchRecord','pendingBatchItems','bundleDownloadHtml','isMediaSaveError','failedSaveFallbackHtml'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability','slideChoiceRows','sheetViewHtml','accountBaseline','metricEvidenceHtml','metricValues','currentModel','sheetKey','captureSheetInteraction','restoreSheetInteraction','typeLabel','mediaTab','saveHistoryHtml','batchRecord','pendingBatchItems','bundleDownloadHtml','isMediaSaveError','failedSaveFallbackHtml','materialDownloadHtml','handlePreparedLink'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -539,4 +539,17 @@ test('bundle omissions are not a media download error and bundle links are post 
  h.a.rememberDownload(new Blob(['zip']),'IG_A_자료_일부.zip','A',false,true);
  assert.match(h.a.bundleDownloadHtml('A'),/일부 자료 ZIP 받기/);assert.equal(h.a.bundleDownloadHtml('B'),'');
  h.a.activitySet('bundle','error','자료 ZIP 저장 실패');assert.equal(h.a.failedSaveFallbackHtml(),'');
+});
+
+test('material result shows only matching post material once',()=>{
+ const h=make(),blob=new Blob(['x']);
+ h.a.rememberDownload(blob,'IG_A_자료.zip','A',false,true);
+ h.a.rememberDownload(blob,'IG_A_자료.txt','A');
+ h.a.rememberDownload(blob,'IG_A.jpg','A');
+ h.a.rememberDownload(blob,'IG_B_자료.zip','B');
+ const html=h.a.materialDownloadHtml('A');
+ assert.equal((html.match(/download="IG_A_자료.zip"/g)||[]).length,1);
+ assert.match(html,/download="IG_A_자료.txt"/);
+ assert.doesNotMatch(html,/IG_A.jpg|IG_B_자료.zip/);
+ assert.doesNotMatch(h.a.bundleDownloadHtml('A'),/IG_A_자료.txt/);
 });

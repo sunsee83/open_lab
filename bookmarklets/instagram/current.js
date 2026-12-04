@@ -1,11 +1,11 @@
 (()=>{
 'use strict';
-const K='__RISAVE0934',V='0.9.34';
+const K='__RISAVE0935',V='0.9.35';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(const k of [K,'__RISAVE0933','__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
+for(const k of [K,'__RISAVE0934','__RISAVE0933','__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
@@ -483,7 +483,7 @@ async function model(m){live();if(m)return m;const id=currentId();if(!id?.code)t
 function saveStatusAllowed(){return !saveScope||(saveScope.code===currentId()?.code&&saveScope.generation===surfaceGeneration&&saveScope.signature===surfaceSignature())}
 function activitySet(kind,state,message,detail=''){if(destroyed||batchChild||!saveStatusAllowed())return;activity.kind=kind;activity.state=state;activity.message=state==='success'&&saveMode==='default'&&['video','audio','image','photo','carousel','all3','visible'].includes(kind)?message.replace(/저장 완료|개 완료|저장 \d+\/\d+|완료/g,x=>x==='개 완료'?'개 요청':x.startsWith('저장 ')?x.replace('저장','요청'):'다운로드 요청'):message;activity.detail=detail;renderSheet()}
 function activityClear(){if(batchChild||!saveStatusAllowed())return;activity.kind='';activity.state='idle';activity.message='';activity.detail='';renderSheet()}
-async function withSave(fn,targetCode=currentId()?.code){if(saveJob){notify('이미 저장 작업이 진행 중입니다.');return}const key=sheetKey(),code=currentId()?.code;saveScope={code:targetCode,signature:surfaceSignature(),generation:surfaceGeneration};saveJob=true;renderSheet();try{return await fn()}finally{saveJob=false;saveScope=null;pump();if(sheet)sheet.__riHtml=null;renderSheet();if(key===sheetKey()&&currentId()?.code===code&&activity.state!=='idle'&&(sheetView==='carousel-pick'||sheetView==='detail'&&detailTab==='media')){const body=sheetBody();if(body)body.scrollTop=0}}}
+async function withSave(fn,targetCode=currentId()?.code){if(saveJob){notify('이미 저장 작업이 진행 중입니다.');return}const key=sheetKey(),code=currentId()?.code;saveScope={code:targetCode,signature:surfaceSignature(),generation:surfaceGeneration};saveJob=true;renderSheet();try{return await fn()}finally{saveJob=false;saveScope=null;pump();if(sheet)sheet.__riHtml=null;renderSheet();if(key===sheetKey()&&currentId()?.code===code&&activity.state!=='idle'&&(sheetView==='carousel-pick'||sheetView==='detail'&&detailTab==='media')){const body=sheetBody();if(body)body.scrollTop=0}else if(key===sheetKey()&&currentId()?.code===code&&sheetView==='bundle'&&activity.kind==='bundle'&&activity.state!=='idle'){const body=sheetBody();if(body)body.scrollTop=body.scrollHeight}}}
 async function saveVideo(m,dest){m=m||capturedModel();const chosen=dest?Promise.resolve(dest):destination(names(m).video);activitySet('video','running','영상 저장 중');try{const d=await chosen,x=await verifiedVideo(m),name=names(m).video,where=await saveBlob(x.blob,name,d,m.code);activitySet('video','success',saveOutcome('영상',d),`${name} · 오디오 포함 · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('video','error','영상 저장 실패',err(e));throw e}}
 async function saveAudio(m,dest){m=m||capturedModel();const name=names(m).audio,chosen=dest?Promise.resolve(dest):destination(name);activitySet('audio','running','음원 저장 중');try{const d=await chosen,url=dashAudio(dash(m.item));if(!url)throw Error('따로 저장할 수 있는 음원을 찾지 못했어요.');const x=await fetchMedia(url),tracks=await inspectMp4(x.blob);if(!tracks.audio||tracks.video)throw Error('분리 오디오 파일이 아닙니다');const where=await saveBlob(x.blob,name,d,m.code);activitySet('audio','success',saveOutcome('음원',d),`${name} · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('audio','error','음원 저장 실패',err(e));throw e}}
 async function saveImage(m,dest){m=m||capturedModel();const cover=explicitCover(m.item),suggested=cover?`${base(m)}_c.${ext('',cover)}`:names(m).frame,chosen=dest?Promise.resolve(dest):destination(suggested);activitySet('image','running','표지 사진 저장 중');try{const d=await chosen;let blob,name;if(cover){const x=await verifiedImage(m,true);blob=x.blob;name=`${base(m)}_c.${await imageType(blob)}`}else{blob=await firstFrame(videoUrl(m.item));name=names(m).frame}const where=await saveBlob(blob,name,d,m.code);activitySet('image','success',saveOutcome('표지 사진',d),`${name} · ${cover?'게시물 표지':'영상 첫 화면'} · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('image','error','표지 사진 저장 실패',err(e));throw e}}
@@ -712,12 +712,17 @@ function bundleAvailability(p,m,key){
  return p.stt?'수집됨':'미수집';
 }
 function openBundle(){const p=postMaterial();bundleSelection={code:p.code,fields:new Set(savedBundleFields())};navigateSheet('bundle','panel')}
-function bundleDownloadHtml(code){
+function materialDownloadHtml(code,zipOnly=false){
  if(saveJob||!code)return '';
- const files=[...preparedDownloads].filter(([name,x])=>x.code===code&&/_자료(?:_일부)?\.zip$/i.test(name));
- const links=files.map(([name,x])=>'<a class="ri98-zip-download" data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(x.url)+'">'+(name.includes('_일부.zip')?'일부 자료 ZIP':'자료 ZIP')+(x.awaiting?' 받기':' 다시 받기')+'</a>').join('');
- return files.length?'<section class="ri98-download-box" aria-label="자료 ZIP">'+folderRepairHtml(code)+'<div>'+links+'</div></section>':'';
+ const files=[...preparedDownloads].filter(([name,x])=>x.code===code&&(/_자료(?:_일부)?\.zip$/i.test(name)||!zipOnly&&/_자료\.(txt|json)$/i.test(name)));
+ const links=files.map(([name,x])=>{
+  const zip=name.endsWith('.zip'),label=zip?(name.includes('_일부.zip')?'일부 자료 ZIP':'자료 ZIP'):name.endsWith('.txt')?'자료 TXT':'자료 JSON';
+  return '<a'+(zip?' class="ri98-zip-download"':'')+' data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(x.url)+'">'+label+(x.awaiting?' 받기':' 다시 받기')+'</a>';
+ }).join('');
+ const repair=files.some(([,x])=>x.folderRetry)?folderRepairHtml(code):'';
+ return files.length?'<section class="ri98-download-box" aria-label="수집 자료 파일">'+repair+'<div>'+links+'</div></section>':'';
 }
+function bundleDownloadHtml(code){return materialDownloadHtml(code,true)}
 function bundleHtml(){
  if(!currentId()?.code)return headHtml('자료 묶음',true)+emptyTab('게시물을 다시 선택해주세요.');
  const p=postMaterial(),m=current?.code===p.code?current:null,state=bundleSelection;
@@ -786,7 +791,7 @@ async function exportBundle(){
   }
  }catch(e){if(e.name==='AbortError')activityClear();else activitySet('bundle','error','자료 ZIP 저장 실패',err(e));throw e}
 }
-function materialActions(id){if(!id?.code)return '';return panelCard('수집 자료','<div class="ri98-tab-actions">'+researchButton('copy-source','출처 복사')+researchButton('copy-material','자료 복사')+researchButton('export-post-txt','TXT 저장',saveJob)+researchButton('export-post-json','JSON 저장',saveJob)+researchButton('open-bundle','자료 ZIP',saveJob)+'</div>'+ (['material','bundle'].includes(activity.kind)?activityHtml(true,false):'')+bundleDownloadHtml(id.code)+(activity.kind==='material'?preparedHtml(id.code):''))}
+function materialActions(id){if(!id?.code)return '';return panelCard('수집 자료','<div class="ri98-tab-actions">'+researchButton('copy-source','출처 복사')+researchButton('copy-material','자료 복사')+researchButton('export-post-txt','TXT 저장',saveJob)+researchButton('export-post-json','JSON 저장',saveJob)+researchButton('open-bundle','자료 ZIP',saveJob)+'</div>'+ (['material','bundle'].includes(activity.kind)?activityHtml(true,false):'')+materialDownloadHtml(id.code))}
 function metricTime(at){const n=Number(at);if(!Number.isFinite(n)||n<=0||n>Date.now())return '';const d=new Date(n);return [d.getMonth()+1,d.getDate()].join('/')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function metricEvidenceHtml(rec){
  if(rec?.schema!==2)return '';
@@ -1248,7 +1253,18 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 @media(max-width:340px){#ri98-sheet .ri98-command button{font-size:12px;padding:0 6px}#ri98-sheet .ri98-tabs button{padding:0 6px}}
 `;document.documentElement.appendChild(s)}
 function onScroll(e){if(ownNode(e?.target))return;closeMenu();scheduleEnsure();syncSurface()}function onResize(){closeMenu();scheduleEnsure();syncSurface()}
-function ui(){injectCss();launcher=document.createElement('button');launcher.id='ri98-launcher';launcher.textContent='저장 도구';launcher.setAttribute('aria-label','인스타 저장 도구 열기');launcher.onclick=()=>openSheet('content','compact');document.documentElement.appendChild(launcher);reelMetrics=document.createElement('div');reelMetrics.id='ri98-reel-metrics';reelMetrics.hidden=true;document.documentElement.appendChild(reelMetrics);sheet=document.createElement('div');sheet.id='ri98-sheet';sheet.hidden=true;sheet.addEventListener('click',e=>{const download=e.target?.closest?.('a[data-ri-file-code][download]');if(download){const code=download.dataset.riFileCode,name=download.download,entry=preparedDownloads.get(name),archive=preparedArchives.get(code);if(entry?.code===code&&entry.url===download.href||archive?.name===name&&archive.url===download.href){recordSave(code,name,'requested',entry?.size||archive?.size||0,'직접 다운로드');if(entry?.code===code)entry.awaiting=false;if(archive?.name===name)for(const filename of archive.names){const x=preparedDownloads.get(filename);if(x?.code===code)x.awaiting=false}}return}const tab=e.target?.closest?.('[data-tab]')?.dataset?.tab;if(tab){selectDetailTab(tab);return}const el=e.target?.closest?.('[data-a]');if(el)sheetAct(el.dataset.a,el)});sheet.addEventListener('keydown',e=>{
+function handlePreparedLink(download){
+ const code=download.dataset.riFileCode,name=download.download,entry=preparedDownloads.get(name),archive=preparedArchives.get(code);
+ const fileMatch=entry?.code===code&&entry.url===download.href,archiveMatch=archive?.name===name&&archive.url===download.href;
+ if(!fileMatch&&!archiveMatch)return false;
+ recordSave(code,name,'requested',fileMatch?entry.size:archive.size,'직접 다운로드');
+ if(fileMatch)entry.awaiting=false;
+ if(archiveMatch)for(const filename of archive.names){const x=preparedDownloads.get(filename);if(x?.code===code)x.awaiting=false}
+ // Keep the native anchor intact until the browser has handled the click.
+ later(()=>{if(!destroyed)renderSheet()},0);
+ return true;
+}
+function ui(){injectCss();launcher=document.createElement('button');launcher.id='ri98-launcher';launcher.textContent='저장 도구';launcher.setAttribute('aria-label','인스타 저장 도구 열기');launcher.onclick=()=>openSheet('content','compact');document.documentElement.appendChild(launcher);reelMetrics=document.createElement('div');reelMetrics.id='ri98-reel-metrics';reelMetrics.hidden=true;document.documentElement.appendChild(reelMetrics);sheet=document.createElement('div');sheet.id='ri98-sheet';sheet.hidden=true;sheet.addEventListener('click',e=>{const download=e.target?.closest?.('a[data-ri-file-code][download]');if(download){handlePreparedLink(download);return}const tab=e.target?.closest?.('[data-tab]')?.dataset?.tab;if(tab){selectDetailTab(tab);return}const el=e.target?.closest?.('[data-a]');if(el)sheetAct(el.dataset.a,el)});sheet.addEventListener('keydown',e=>{
  const key=e.target?.dataset?.tab;if(!key)return;
  const i=detailTabs.findIndex(([k])=>k===key),len=detailTabs.length,next=e.key==='ArrowRight'?(i+1)%len:e.key==='ArrowLeft'?(i+len-1)%len:e.key==='Home'?0:e.key==='End'?len-1:null;
  if(next===null)return;e.preventDefault();selectDetailTab(detailTabs[next][0]);
