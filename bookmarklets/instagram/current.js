@@ -1,11 +1,11 @@
 (()=>{
 'use strict';
-const K='__RISAVE0937',V='0.9.37';
+const K='__RISAVE0938',V='0.9.38';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(const k of [K,'__RISAVE0936','__RISAVE0935','__RISAVE0934','__RISAVE0933','__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
+for(const k of [K,'__RISAVE0937','__RISAVE0936','__RISAVE0935','__RISAVE0934','__RISAVE0933','__RISAVE0932','__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
@@ -17,7 +17,7 @@ let slideSelection=null,ocrSelection=null,bundleSelection=null;const sheetTrail=
 let saveScope=null,surfaceGeneration=0,batchChild=false;const infoActivities=Object.create(null),batchRecords=new Map();
 const sheetScroller='.ri98-detail-body,.ri98-list,.ri98-compact-body,.ri98-pick-scroll,.ri98-choice-list';
 function sheetBody(){return sheet?.querySelector(sheetScroller)}
-function sheetKey(){const scope=['content','detail','carousel-pick','ocr-pick','bundle','research'].includes(sheetView)?currentId()?.code||'':'';return sheetView+':'+sheetMode+':'+(sheetView==='detail'?detailTab:'')+':'+scope}
+function sheetKey(){const scope=['content','detail','carousel-pick','ocr-pick','bundle'].includes(sheetView)?currentId()?.code||'':'';return sheetView+':'+sheetMode+':'+(sheetView==='detail'?detailTab:'')+':'+scope}
 let destroyed=false,frameId=0,scanEpoch=0,apiActive=0,storageWarning=false;
 const researchStore=readJson('riResearchV1',{}),researchBusy=new Set();
 const SAVE_HISTORY_KEY='riSaveHistoryV1',saveHistory=readJson(SAVE_HISTORY_KEY,{}),PREPARED_LIMIT=256*1024*1024;
@@ -76,8 +76,8 @@ function batchFailure(done,total,errors,dest){const issue=folderIssueFor(saveSco
 function researchRecord(){const code=currentId()?.code;return code?researchStore[code]||{}:{}}
 function researchButton(action,label,disabled=false){return `<button data-a="${action}" ${disabled?'disabled':''}>${label}</button>`}
 function textCard(title,text){return `<section class="ri98-research-card"><b>${esc(title)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(text||'확인된 내용이 없습니다.')}</p></section>`}
-function classifyComment(text){const rules=[['질문',/[?？]|어떻게|어디서|언제|궁금|인가요|나요/],['구매의도',/구매|사고\s?싶|주문|구입|링크|가격|얼마/],['불만',/불만|별로|실망|불량|비싸|안\s?돼|최악/],['반론',/아닌데|아니라|틀렸|반대|하지만/],['긍정',/좋아|좋네|멋|최고|감사|추천|유용/],['팁/정보',/방법|참고|팁|정보|하면\s?돼/]];return rules.filter(([,re])=>re.test(text)).map(([label])=>label)}
-function normalizedComment(c){const text=String(c?.text||'').slice(0,20000);if(!text)return null;return {id:String(c.pk||c.id||''),username:String(c.user?.username||''),text,createdAt:observedTime(c.created_at),labels:classifyComment(text),replies:(Array.isArray(c.preview_child_comments)?c.preview_child_comments:Array.isArray(c.child_comments)?c.child_comments:[]).filter(x=>x&&typeof x==='object').map(x=>({id:String(x.pk||x.id||''),username:String(x.user?.username||''),text:String(x.text||'').slice(0,20000)})).filter(x=>x.text),replyCount:scalarNum(c.child_comment_count)}}
+
+function normalizedComment(c){const text=String(c?.text||'').slice(0,20000);if(!text)return null;return {id:String(c.pk||c.id||''),username:String(c.user?.username||''),text,createdAt:observedTime(c.created_at),replies:(Array.isArray(c.preview_child_comments)?c.preview_child_comments:Array.isArray(c.child_comments)?c.child_comments:[]).filter(x=>x&&typeof x==='object').map(x=>({id:String(x.pk||x.id||''),username:String(x.user?.username||''),text:String(x.text||'').slice(0,20000)})).filter(x=>x.text),replyCount:scalarNum(c.child_comment_count)}}
 function commentKey(row){return row.id||row.username+':'+row.text}
 function researchActivity(code,kind,state,message='',detail=''){
  if(destroyed||currentId()?.code!==code)return;
@@ -324,7 +324,7 @@ function fmtCount(v){if(v===undefined||v===null||v==='')return'';const n=Number(
 function fmtPct(v,sign=false){if(v===undefined||!Number.isFinite(Number(v)))return'';const n=Number(v),s=(sign&&n>0)?'+':'';return`${s}${(Math.abs(n)>=10?n.toFixed(1):n.toFixed(2)).replace(/0+$/,'').replace(/\.$/,'')}%`}
 function fmtMul(v){return v!==undefined&&Number.isFinite(Number(v))&&Number(v)>0?`×${Number(v).toFixed(Number(v)>=10?1:2).replace(/0+$/,'').replace(/\.$/,'')}`:''}
 function shortDate(v){return /^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(5,10).replace('-','/'):''}
-function parseCompactCount(text){return cleanCount(text)}
+
 function buttonMetric(root,terms){if(!root)return undefined;for(const b of root.querySelectorAll('button,[role="button"]')){if(ownNode(b))continue;const label=(b.getAttribute('aria-label')||'')+' '+[...b.querySelectorAll('svg')].map(x=>x.getAttribute('aria-label')||'').join(' ');if(!terms.some(t=>label.toLowerCase().includes(t)))continue;
   for(const text of [b.textContent,label.replace(/좋아요\s*취소|좋아요|댓글|재게시|unlike|likes?|comments?|reposts?/gi,'').trim()]){const n=cleanCount(text);if(n!==undefined)return n}
   const p=b.parentElement;if(p&&p.querySelectorAll('button,[role="button"]').length===1){const n=cleanCount(nativeText(p));if(n!==undefined)return n}
@@ -477,20 +477,51 @@ async function repairFolder(code=currentId()?.code,detached=false){
   folderIssues.delete(code);if(detached&&currentId()?.code!==code)notify(done+'개 파일 저장 완료'+(unprepared?' · '+unprepared+'개 미수집':''));activitySet('folder-repair',unprepared?'error':'success',done+'개 파일 저장 완료',unprepared?unprepared+'개는 파일을 받아오지 못했어요. 저장되지 않은 항목을 다시 시도해주세요.':dest.label);
  }catch(e){if(e.name!=='AbortError')activitySet('folder-repair','error','폴더 저장 실패',(done?done+'개 저장됨 · ':'')+err(e));throw e}
 }
-function preparedHtml(code=currentId()?.code){if(!code||saveJob)return'';const preparedArchive=preparedArchives.get(code);const entries=[...preparedDownloads].filter(([,x])=>x.code===code),isScreen=name=>/_screen_[a-z0-9]+-r[0-9a-f]{16}\./i.test(name),count=entries.filter(([name])=>isScreen(name)).length;let n=0;const links=entries.map(([name,x])=>{const label=isScreen(name)&&count>1?'화면 '+(name.endsWith('.mp4')?'영상 ':'사진 ')+(++n)+' 받기':downloadNameLabel(name);return '<a data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(x.url)+'" title="'+esc(name)+'">'+esc(label)+'</a>'});const zip=preparedArchive?.code===code?'<a data-ri-file-code="'+esc(code)+'" class="ri98-zip-download" download="'+esc(preparedArchive.name)+'" href="'+esc(preparedArchive.url)+'">'+(preparedArchive.partial?'받아온 ':'')+preparedArchive.count+'개 한 번에 받기 (ZIP)</a>':'';const tip=entries.some(([,x])=>x.folderRetry)?'폴더에 저장하지 못한 파일이에요. 아래에서 직접 받을 수도 있어요.':entries.some(([,x])=>x.awaiting)?(zip?'ZIP 또는 필요한 파일을 눌러 받으세요.':'준비된 파일을 눌러 받으세요.'):'다운로드 목록에 없으면 여기서 다시 받으세요.';return links.length?'<section class="ri98-download-box" aria-label="파일 다시 받기"><p>'+tip+'</p><div>'+zip+links.join('')+'</div></section>':''}
+function preparedHtml(code=currentId()?.code){if(!code||saveJob)return'';const preparedArchive=preparedArchives.get(code);const entries=[...preparedDownloads].filter(([,x])=>x.code===code),isScreen=name=>/_screen_[a-z0-9]+-r[0-9a-f]{16}\./i.test(name),count=entries.filter(([name])=>isScreen(name)).length;let n=0;const links=entries.map(([name,x])=>{const label=isScreen(name)&&count>1?'화면 '+(name.endsWith('.mp4')?'영상 ':'사진 ')+(++n)+' 받기':downloadNameLabel(name);return '<a data-ri-file-code="'+esc(code)+'" download="'+esc(name)+'" href="'+esc(x.url)+'" title="'+esc(name)+'">'+esc(label)+'</a>'});const zip=preparedArchive?.code===code?'<a data-ri-file-code="'+esc(code)+'" class="ri98-zip-download" download="'+esc(preparedArchive.name)+'" href="'+esc(preparedArchive.url)+'">'+(preparedArchive.partial?'받아온 ':'')+preparedArchive.count+'개 한 번에 받기 (ZIP)</a>':'';const tip=entries.some(([,x])=>x.folderRetry)?'폴더 저장 실패 · 직접 받기 가능':entries.some(([,x])=>x.awaiting)?(zip?'ZIP 또는 개별 파일 받기':'준비된 파일을 눌러 받으세요.'):'다시 받기';return links.length?'<section class="ri98-download-box" aria-label="파일 다시 받기"><p>'+tip+'</p><div>'+zip+links.join('')+'</div></section>':''}
 async function firstFrame(url){const x=await fetchMedia(url),u=URL.createObjectURL(x.blob),v=document.createElement('video');v.setAttribute('data-ri-owned','');v.muted=true;v.playsInline=true;v.preload='auto';v.style='position:fixed;left:-9999px;top:-9999px;width:2px;height:2px';document.body.appendChild(v);function wait(event,start,ms){return new Promise((ok,no)=>{const done=e=>{clearTimeout(to);v.removeEventListener(event,good);v.removeEventListener('error',bad);e?no(e):ok()},good=()=>done(),bad=()=>done(Error('영상 프레임 로드 실패')),to=setTimeout(()=>done(Error('프레임 로드 시간초과')),ms);v.addEventListener(event,good,{once:true});v.addEventListener('error',bad,{once:true});start()})}try{await wait('loadeddata',()=>{v.src=u;v.load()},12000);live();v.pause();if(v.currentTime!==0)await wait('seeked',()=>v.currentTime=0,4000);live();if(!v.videoWidth||!v.videoHeight)throw Error('영상 크기 확인 실패');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('JPG 생성 실패')),'image/jpeg',.95))}finally{v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(u)}}
 async function model(m){live();if(m)return m;const id=currentId();if(!id?.code)throw Error('현재 콘텐츠 없음');if(current?.code===id.code&&freshModel(id.code))return current;return resolveCurrent()}
 function saveStatusAllowed(){return !saveScope||(saveScope.code===currentId()?.code&&saveScope.generation===surfaceGeneration&&saveScope.signature===surfaceSignature())}
 function activitySet(kind,state,message,detail=''){if(destroyed||batchChild||!saveStatusAllowed())return;activity.kind=kind;activity.state=state;activity.message=state==='success'&&saveMode==='default'&&['video','audio','image','photo','carousel','all3','visible'].includes(kind)?message.replace(/저장 완료|개 완료|저장 \d+\/\d+|완료/g,x=>x==='개 완료'?'개 요청':x.startsWith('저장 ')?x.replace('저장','요청'):'다운로드 요청'):message;activity.detail=detail;renderSheet()}
 function activityClear(){if(batchChild||!saveStatusAllowed())return;activity.kind='';activity.state='idle';activity.message='';activity.detail='';renderSheet()}
 async function withSave(fn,targetCode=currentId()?.code){if(saveJob){notify('이미 저장 작업이 진행 중입니다.');return}const key=sheetKey(),code=currentId()?.code;saveScope={code:targetCode,signature:surfaceSignature(),generation:surfaceGeneration};saveJob=true;renderSheet();try{return await fn()}finally{saveJob=false;saveScope=null;pump();if(sheet)sheet.__riHtml=null;renderSheet();if(key===sheetKey()&&currentId()?.code===code&&activity.state!=='idle'&&(sheetView==='carousel-pick'||sheetView==='detail'&&detailTab==='media')){const body=sheetBody();if(body)body.scrollTop=0}else if(key===sheetKey()&&currentId()?.code===code&&sheetView==='bundle'&&activity.kind==='bundle'&&activity.state!=='idle'){const body=sheetBody();if(body)body.scrollTop=body.scrollHeight}}}
-async function saveVideo(m,dest){m=m||capturedModel();const chosen=dest?Promise.resolve(dest):destination(names(m).video);activitySet('video','running','영상 저장 중');try{const d=await chosen,x=await verifiedVideo(m),name=names(m).video,where=await saveBlob(x.blob,name,d,m.code);activitySet('video','success',saveOutcome('영상',d),`${name} · 오디오 포함 · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('video','error','영상 저장 실패',err(e));throw e}}
-async function saveAudio(m,dest){m=m||capturedModel();const name=names(m).audio,chosen=dest?Promise.resolve(dest):destination(name);activitySet('audio','running','음원 저장 중');try{const d=await chosen,url=dashAudio(dash(m.item));if(!url)throw Error('따로 저장할 수 있는 음원을 찾지 못했어요.');const x=await fetchMedia(url),tracks=await inspectMp4(x.blob);if(!tracks.audio||tracks.video)throw Error('분리 오디오 파일이 아닙니다');const where=await saveBlob(x.blob,name,d,m.code);activitySet('audio','success',saveOutcome('음원',d),`${name} · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('audio','error','음원 저장 실패',err(e));throw e}}
-async function saveImage(m,dest){m=m||capturedModel();const cover=explicitCover(m.item),suggested=cover?`${base(m)}_c.${ext('',cover)}`:names(m).frame,chosen=dest?Promise.resolve(dest):destination(suggested);activitySet('image','running','표지 사진 저장 중');try{const d=await chosen;let blob,name;if(cover){const x=await verifiedImage(m,true);blob=x.blob;name=`${base(m)}_c.${await imageType(blob)}`}else{blob=await firstFrame(videoUrl(m.item));name=names(m).frame}const where=await saveBlob(blob,name,d,m.code);activitySet('image','success',saveOutcome('표지 사진',d),`${name} · ${cover?'게시물 표지':'영상 첫 화면'} · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('image','error','표지 사진 저장 실패',err(e));throw e}}
+async function saveOne(m,dest,kind,label,suggested,acquire,running=label+' 저장 중',failure=label+' 저장 실패'){
+ const chosen=dest?Promise.resolve(dest):destination(suggested);
+ activitySet(kind,'running',running);
+ try{
+  const d=await chosen,{blob,name=suggested,note=''}=await acquire(),where=await saveBlob(blob,name,d,m.code);
+  activitySet(kind,'success',saveOutcome(label,d),[name,note,where].filter(Boolean).join(' · '));return name;
+ }catch(e){if(e.name==='AbortError')activityClear();else activitySet(kind,'error',failure,err(e));throw e}
+}
+async function saveVideo(m,dest){
+ m=m||capturedModel();return saveOne(m,dest,'video','영상',names(m).video,async()=>({blob:(await verifiedVideo(m)).blob,note:'오디오 포함'}));
+}
+async function saveAudio(m,dest){
+ m=m||capturedModel();return saveOne(m,dest,'audio','음원',names(m).audio,async()=>{
+  const url=dashAudio(dash(m.item));if(!url)throw Error('따로 저장할 수 있는 음원을 찾지 못했어요.');
+  const {blob}=await fetchMedia(url),tracks=await inspectMp4(blob);if(!tracks.audio||tracks.video)throw Error('분리 오디오 파일이 아닙니다');return {blob};
+ });
+}
+async function saveImage(m,dest){
+ m=m||capturedModel();const cover=explicitCover(m.item),suggested=cover?base(m)+'_c.'+ext('',cover):names(m).frame;
+ return saveOne(m,dest,'image','표지 사진',suggested,async()=>{
+  if(cover){const {blob}=await verifiedImage(m,true);return {blob,name:base(m)+'_c.'+await imageType(blob),note:'게시물 표지'}}
+  return {blob:await firstFrame(videoUrl(m.item)),note:'영상 첫 화면'};
+ });
+}
 async function verifiedImage(m,cover=false){let last=Error('이미지 주소 없음');for(let pass=0;pass<2;pass++){const urls=cover?[explicitCover(m.item)]:imageCandidates(m.item).map(x=>x.url);let expired=false;for(const url of [...new Set(urls.filter(Boolean))].slice(0,3)){try{const x=await fetchMedia(url);await imageType(x.blob);return x}catch(e){if(e.name==='AbortError')throw e;last=e;if([401,403,404].includes(e.status))expired=true}}if(!expired||pass||!m.code)break;m=await resolve(m.code,m.kind,true)}throw last}
-async function savePhoto(m,dest){m=m||capturedModel();const url=imageUrl(m.item),chosen=dest?Promise.resolve(dest):destination(`${base(m)}.${ext('',url)}`);activitySet('photo','running','사진 저장 중');try{const d=await chosen,x=await verifiedImage(m),name=`${base(m)}.${await imageType(x.blob)}`,where=await saveBlob(x.blob,name,d,m.code);activitySet('photo','success',saveOutcome('사진',d),`${name} · ${where}`);return name}catch(e){if(e.name==='AbortError')activityClear();else activitySet('photo','error','사진 저장 실패',err(e));throw e}}
+async function savePhoto(m,dest){
+ m=m||capturedModel();return saveOne(m,dest,'photo','사진',base(m)+'.'+ext('',imageUrl(m.item)),async()=>{
+  const {blob}=await verifiedImage(m);return {blob,name:base(m)+'.'+await imageType(blob)};
+ });
+}
 async function carouselMedia(m,i){let parent=m,child=(parent.children?.length?parent.children:childItems(parent.item))[i];if(!child)throw Error('슬라이드 항목 없음');const identity=String(child.pk||child.id||mediaIdentity(child)||'');for(let pass=0;pass<2;pass++){try{const vid=isVideo(child),x=vid?await verifiedVideo({code:'',kind:parent.kind,item:child}):await verifiedImage({code:'',kind:parent.kind,item:child});return {blob:x.blob,suffix:vid?'mp4':await imageType(x.blob)}}catch(e){if(e.name==='AbortError'||pass||![401,403,404].includes(e.status))throw e;parent=await resolve(parent.code,parent.kind,true);const fresh=parent.children?.length?parent.children:childItems(parent.item);const next=fresh[i];if(!next||identity&&String(next.pk||next.id||mediaIdentity(next)||'')!==identity)throw Error('슬라이드가 변경되었습니다. 다시 확인하세요.');child=next}}}
-async function saveCarouselItem(i){const m=capturedModel(),child=m.children?.[i];if(m.type!=='carousel'||!child)throw Error('슬라이드 항목 없음');const stem=`${base(m)}_${String(i+1).padStart(2,'0')}`,chosen=destination(stem+'.'+(isVideo(child)?'mp4':ext('',imageUrl(child))));activitySet('carousel','running',`슬라이드 ${i+1} 확인 중`);try{const d=await chosen,x=await carouselMedia(m,i),name=stem+'.'+x.suffix,where=await saveBlob(x.blob,name,d,m.code);activitySet('carousel','success',saveOutcome(`사진·영상 ${i+1}번`,d),`${name} · ${where}`)}catch(e){if(e.name==='AbortError')activityClear();else activitySet('carousel','error',`슬라이드 ${i+1} 저장 실패`,err(e));throw e}}
+async function saveCarouselItem(i){
+ const m=capturedModel(),child=m.children?.[i];if(m.type!=='carousel'||!child)throw Error('슬라이드 항목 없음');
+ const stem=base(m)+'_'+String(i+1).padStart(2,'0');
+ return saveOne(m,null,'carousel','사진·영상 '+(i+1)+'번',stem+'.'+(isVideo(child)?'mp4':ext('',imageUrl(child))),async()=>{
+  const x=await carouselMedia(m,i);return {blob:x.blob,name:stem+'.'+x.suffix};
+ },'슬라이드 '+(i+1)+' 확인 중','슬라이드 '+(i+1)+' 저장 실패');
+}
 function carouselIndexes(count,selection){if(!count)throw Error('슬라이드 항목 없음');if(selection==null)return Array.from({length:count},(_,i)=>i);const values=[...selection];if(!values.length)throw Error('저장할 장을 선택해주세요');if(values.some(i=>!Number.isInteger(i)||i<0||i>=count))throw Error('현재 게시물의 슬라이드를 다시 선택해주세요');return [...new Set(values)].sort((a,b)=>a-b)}
 function setSlideSelection(m,index){if(!m||m.type!=='carousel')return;if(slideSelection?.code!==m.code)slideSelection={code:m.code,indexes:new Set()};if(index===undefined)return;carouselIndexes(m.children?.length||0,[index]);const selected=slideSelection.indexes;selected.has(index)?selected.delete(index):selected.add(index)}
 function clearSlideSelection(){slideSelection=null}
@@ -566,7 +597,7 @@ function carouselPickHtml(){
  const rows=slideChoiceRows(m.children,selected,blocked,'pick-slide-');
  const unit=(m.children||[]).some(isVideo)?'개':'장';
  return headHtml(unit==='장'?'저장할 사진 고르기':'저장할 사진·영상 고르기',true)
- +'<div class="ri98-pick-scroll">'+activityHtml()+'<p class="ri98-sheet-hint">저장할 항목을 누르세요. 다시 누르면 선택이 풀려요.<small class="ri98-pick-dest">저장 위치: '+esc(modeLabel())+'</small></p><div class="ri98-slide-grid">'+rows+'</div></div>'
+ +'<div class="ri98-pick-scroll">'+activityHtml()+'<p class="ri98-sheet-hint"><small class="ri98-pick-dest">저장 위치: '+esc(modeLabel())+'</small></p><div class="ri98-slide-grid">'+rows+'</div></div>'
  +'<div class="ri98-command ri98-slide-actions"><div class="ri98-pick-count"><span aria-live="polite">'+selected.size+unit+' 선택</span>'+(selected.size===(m.children||[]).length?'<button type="button" data-a="clear-pick" '+(blocked?'disabled':'')+'>선택 해제</button>':'<button type="button" data-a="select-all-pick" '+(blocked?'disabled':'')+'>전체 선택</button>'+(selected.size?'<button type="button" data-a="clear-pick" '+(blocked?'disabled':'')+' >선택 해제</button>':''))+'</div><button type="button" class="primary" data-a="save-selected" '+(!selected.size||blocked?'disabled':'')+'>'+(selected.size?selected.size+unit+' 저장':'선택 저장')+'</button></div>';
 }
 async function saveVideoSet(m,retryRecord=null){
@@ -728,7 +759,7 @@ function contentCompactHtml(){
  const onlyScreen=shown&&(!model||model.type==='carousel'&&!carousel),primaryAction=onlyScreen?'visible':action,primaryLabel=onlyScreen?(shown.video?'화면 영상 저장':reel?'표지 사진 저장':'현재 사진 저장'):checking&&action==='retry'?'확인 중':label;
  const subtitle=onlyScreen?'':model&&action!=='retry'?((model.username&&model.username!=='unknown'?'@'+model.username+' · ':'')+typeLabel()):!id?(reel?'릴스를 먼저 열어주세요.':'게시물을 먼저 열어주세요.'):waiting?'저장할 파일을 찾는 중이에요.':'저장할 파일을 찾지 못했어요.';
  const secondary=all?`<button data-a="${all}" ${blocked?'disabled':''}>전체 저장</button>`:model||shown?'<button data-a="media">'+(reel&&model?'음원·표지':'저장 옵션')+'</button>':'';
- const fallback=onlyScreen?'<small class="ri98-fallback-note">'+(all==='visible-all'?'전체 저장은 화면에서 보이는 파일을 모아요.':'화면에 보이는 파일을 저장해요.')+'</small>':'';
+ const fallback=onlyScreen?'<small class="ri98-fallback-note">'+(all==='visible-all'?'화면 파일 전체 저장':'화면 파일 · 원본 미확인')+'</small>':'';
  const extra=saveFailed&&shown?`<div class="ri98-command ri98-visible-actions">${onlyScreen?'':'<button data-a="visible">화면 파일 저장</button>'}<button data-a="open-visible">파일 열기</button></div>`:saveFailed&&model&&model.type!=='carousel'?'<div class="ri98-command"><button data-a="open-original">파일 주소 열기</button></div>':'';
  return headHtml(reel?'릴스 저장':'게시물 저장')+`<div class="ri98-compact-body">${subtitle?'<p class="ri98-compact-meta">'+esc(subtitle)+'</p>':''}<div class="ri98-command ri98-main-actions">${secondary}<button class="primary" data-a="${primaryAction}" ${blocked||!id||waiting&&!onlyScreen||checking&&primaryAction==='retry'?'disabled':''}>${primaryLabel}</button></div>${activityHtml(!isInfoActivity())}${extra}${fallback}<div class="ri98-compact-links"><button data-a="storage" aria-label="저장 위치 변경" title="${esc(modeLabel())}">저장 위치 ›</button>${all?'<button data-a="media">저장 옵션</button>':''}<button data-a="detail">게시물 정보</button><button data-a="global">설정</button></div></div>`;
 }
@@ -903,26 +934,25 @@ function panelText(text){return '<p class="ri98-tab-text">'+esc(text)+'</p>'}
 function contentTab(){
  const r=researchRecord(),m=currentModel(),busy=k=>researchBusy.has((m?.code||'')+':'+k);
  const caption=panelCard('게시물 본문',r.caption?panelText(r.caption)+researchButton('copy-caption','본문 복사'):emptyTab(m?'게시물에 표시할 본문이 없어요.':'게시물 본문을 가져오지 못했어요.'));
- const speech=panelCard('음성 인식',panelText(m&&!researchMedia(m,'stt')?'이 게시물에는 인식할 수 있는 영상이 없어요.':m?.type==='carousel'?'여러 장 게시물에서는 첫 번째로 인식할 수 있는 영상의 음성을 글로 바꿔요.':'이 기기에서 영상의 음성을 글로 바꿔요. 처음에는 인식 파일을 내려받아요.')
+ const speech=panelCard('음성 인식',panelText(m&&!researchMedia(m,'stt')?'영상 없음':m?.type==='carousel'?'첫 번째 영상 · 최대 3분':'기기 내 인식 · 최대 3분')
   +'<div class="ri98-tab-actions">'+researchButton('stt',busy('stt')?'인식 중…':'음성 인식',!researchMedia(m,'stt')||busy('stt'))+researchButton('import-stt','음성 결과 가져오기',!m||busy('stt'))+'</div>'
   +(r.stt?.text?panelText(r.stt.text)+researchButton('copy-stt','음성 결과 복사'):'')+(r.stt?.chunks?.length?textCard('시간대별 문장',r.stt.chunks.map(x=>timeLabel(x.start)+' ~ '+timeLabel(x.end)+'  '+x.text).join('\n')):''));
- const ocr=m?.type==='carousel'?carouselOcrCard(m,r,busy('ocr')):panelCard('화면 글자 인식',panelText('사진이나 영상 속 글자를 읽어요. 영상은 2초마다 최대 60장을 확인해요.')
+ const ocr=m?.type==='carousel'?carouselOcrCard(m,r,busy('ocr')):panelCard('화면 글자 인식',panelText('사진 전체 · 영상 2초 간격, 최대 60프레임')
   +'<div class="ri98-tab-actions">'+researchButton('ocr',busy('ocr')?'인식 중…':'글자 인식',!m||busy('ocr'))+researchButton('import-ocr','글자 결과 가져오기',!m||busy('ocr'))+'</div>'
   +(r.ocr?.text?panelText(r.ocr.text)+researchButton('copy-ocr','글자 결과 복사'):'')+(r.ocr?.frames?.length?textCard(r.ocr.coverage||'인식 범위',r.ocr.frames.map(f=>timeLabel(f.time)+'\n'+(f.lines.length?f.lines.map(l=>l.text+(l.bbox?` [${l.bbox.x0},${l.bbox.y0}–${l.bbox.x1},${l.bbox.y1}]`:'')).join('\n'):f.text)).join('\n\n')):''));
  return caption+speech+ocr;
 }
 function commentsTab(){
- const m=currentModel(),c=researchRecord().comments,rows=c?.rows||[],busy=!!m&&researchBusy.has(m.code+':comments'),counts={};
- for(const row of rows)for(const label of row.labels||[])counts[label]=(counts[label]||0)+1;
- const status=!m?'게시물 정보를 불러온 뒤 댓글을 가져올 수 있어요.':busy?'댓글을 가져오는 중이에요.':!c?'아직 댓글을 가져오지 않았어요.':c.error?(rows.length?'지금 볼 수 있는 댓글 '+rows.length+'개 · 전체를 가져오지 못했어요.':'댓글을 가져오지 못했어요. 다시 시도할 수 있어요.'):!rows.length?'가져올 수 있는 댓글이 없어요.':'댓글 '+rows.length+'개 · 답글 '+rows.reduce((n,x)=>n+(x.replies?.length||0),0)+'개'+(c.hasMore?' · 아직 가져오지 않은 댓글이 있어요.':'');
- return panelCard('댓글 가져오기',panelText(status)+researchButton('collect-comments',busy?'가져오는 중…':c?'댓글 다시 가져오기':'댓글 가져오기',!m||busy)+panelText('답글은 인스타에서 미리 볼 수 있는 범위만 보여요.')+(rows.length?researchButton('copy-comments','댓글 복사'):''))
-  +(Object.keys(counts).length?panelCard('댓글 분류',panelText(Object.entries(counts).map(([k,v])=>k+' '+v).join(' · '))):'')
-  +rows.map(c=>panelCard('@'+c.username+(c.labels?.length?' · '+c.labels.join(' / '):''),panelText(c.text+(c.replies?.length?'\n\n'+c.replies.map(x=>'↳ @'+x.username+' '+x.text).join('\n'):'')))).join('');
+ const m=currentModel(),c=researchRecord().comments,rows=c?.rows||[],busy=!!m&&researchBusy.has(m.code+':comments');
+ const count='댓글 '+rows.length+'개 · 답글 '+rows.reduce((n,x)=>n+(x.replies?.length||0),0)+'개';
+ const status=busy?'':!m?'게시물 정보 미확인':!c?'':c.error&&!rows.length?'댓글 수집 실패':count+(c.error||c.hasMore?' · 일부 수집':'');
+ return panelCard('댓글', (status?panelText(status):'')+researchButton('collect-comments',busy?'수집 중…':c?'댓글 다시 가져오기':'댓글 가져오기',!m||busy)+(rows.length?researchButton('copy-comments','댓글 복사')+panelText('답글은 미리보기 범위만 수집'):''))
+  +rows.map(c=>panelCard('@'+c.username,panelText(c.text+(c.replies?.length?'\n\n'+c.replies.map(x=>'↳ @'+x.username+' '+x.text).join('\n'):'')))).join('');
 }
 function analysisTab(){
  const r=researchRecord(),a=analyzeResearch(r);
- if(![r.caption,r.stt?.text,r.ocr?.text].some(x=>String(x||'').trim()))return panelCard('아직 분석할 글이 없어요',panelText('본문 탭에서 음성이나 화면 글자를 가져오면 여기에서도 확인할 수 있어요.')+'<button type="button" data-a="analysis-content">본문 탭 열기</button>');
- return [['본문 첫 문장',a.firstCaption],['첫 3초 음성',a.speechStart],['클릭·구매 등을 권하는 문구',a.cta.join('\n')],['숫자',a.numbers.join(' · ')],['가격',a.prices.join(' · ')]].filter(([,text])=>text).map(([title,text])=>panelCard(title,panelText(text))).join('')+emptyTab('문구를 찾아 모은 결과이며 영상의 의도나 감정을 판단하지 않아요.');
+ if(![r.caption,r.stt?.text,r.ocr?.text].some(x=>String(x||'').trim()))return panelCard('아직 분석할 글이 없어요',panelText('본문·음성·글자를 먼저 수집하세요.')+'<button type="button" data-a="analysis-content">본문 탭 열기</button>');
+ return [['본문 첫 문장',a.firstCaption],['첫 3초 음성',a.speechStart],['클릭·구매 등을 권하는 문구',a.cta.join('\n')],['숫자',a.numbers.join(' · ')],['가격',a.prices.join(' · ')]].filter(([,text])=>text).map(([title,text])=>panelCard(title,panelText(text))).join('')+emptyTab('원문에서 추출한 문구');
 }
 function mediaTab(){const m=currentModel();if(!m||(m.type==='carousel'&&m.children?.length!==expectedSlides(m))||m.type==='carousel'&&m.children?.length<2){
  const visible=visibleMedia(),all=nativeCarousel(visible),failed=failures.has(currentId()?.code)||!!m,checking=infoActivities.resolve?.state==='running';
@@ -1054,7 +1084,7 @@ function detailHtml(){
  const related=kinds.map(k=>activityHtml(true,false,infoActivities[k]||{state:'idle'})).join('');
  return `${headHtml('게시물 정보',true)}${tabBar()}<div id="ri98-detail-panel" role="tabpanel" tabindex="0" aria-labelledby="ri98-tab-${detailTab}" class="ri98-detail-body">${detailIntro()}${detailTab==='media'?activityHtml():related}${detailBody()}${detailTab==='media'?failedSaveFallbackHtml():''}</div>`;
 }
-function listRow(icon,title,sub,value,action,disabled=false){return`<button ${disabled?'disabled':''} data-a="${action||''}" class="ri98-list-row"><span class="ri98-row-icon">${icon}</span><span class="ri98-row-copy"><b>${title}</b><small>${sub||''}</small></span>${value?`<span class="ri98-row-value">${esc(value)}</span>`:''}${!disabled&&action?'<span class="ri98-chevron">›</span>':''}</button>`}
+function listRow(icon,title,sub,value,action,disabled=false){return`<button ${disabled?'disabled':''} data-a="${action||''}" class="ri98-list-row"><span class="ri98-row-icon">${icon}</span><span class="ri98-row-copy"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${value?`<span class="ri98-row-value">${esc(value)}</span>`:''}${!disabled&&action?'<span class="ri98-chevron">›</span>':''}</button>`}
 function preparedCodes(){return [...new Set([...preparedDownloads.values()].map(x=>x.code))]}
 function heldFilesHtml(){const codes=preparedCodes();return headHtml('받아둔 파일',true)+'<div class="ri98-list">'+(saveJob?'<p class="ri98-tab-text">저장 작업 진행 중</p>':codes.length?'<p class="ri98-tab-text">현재 탭에서 임시 보관 · 최대 256MB</p>'+codes.reverse().map(code=>{const rec=metricStore[code],name=rec?.username&&rec.username!=='unknown'?'@'+rec.username+' · '+code:code;return panelCard(name,folderRepairHtml(code,true)+preparedHtml(code)+researchButton('discard-held-'+code,'임시 파일 비우기'))}).join(''):'<p class="ri98-tab-text">받아둔 파일이 없어요.</p>')+'</div>'}
 function saveHistoryHtml(){
@@ -1065,10 +1095,10 @@ function saveHistoryHtml(){
   return panelCard(title,panelText('저장 확인 '+counts.written+'개 · 다운로드 요청 '+counts.requested+'개')+'<details class="ri98-history-detail" data-ri-keep="history-'+esc(r.code)+'"><summary>파일 '+r.files.length+'개 보기</summary>'+items+'</details>');
  }).join(''):emptyTab('파일 저장 기록이 없어요.'))+'</div>';
 }
-function globalHtml(){return`${headHtml('설정',true)}<div class="ri98-list"><div class="ri98-list-label">관리</div>${listRow('⇩','저장 위치','기본 다운로드 또는 지정 폴더',modeLabel(),'storage')}${listRow('⇩','받아둔 파일','현재 탭의 임시 다운로드',`${preparedCodes().length}개 게시물`,'held')}${listRow('▤','파일 저장 이력','확정 저장과 다운로드 요청',`${Object.keys(saveHistory).length}개 게시물`,'save-history')}${listRow('▤','조회·반응 기록','수집한 게시물 지표',`${Object.keys(metricStore).length}개`,'data')}${listRow('◎','내용 확인','댓글·음성·화면 글자','','research')}${listRow('↻','업데이트',`현재 v${V}`,'','update')}<div class="ri98-list-label">시스템</div>${listRow('⎘','문제 정보 복사','오류를 알려줄 때 붙여넣을 수 있어요.','','copy')}${listRow('×','저장 도구 끄기','이 페이지에서 버튼을 숨겨요','','destroy')}</div>`}
+function globalHtml(){return`${headHtml('설정',true)}<div class="ri98-list">${listRow('⇩','저장 위치','',modeLabel(),'storage')}${listRow('⇩','받아둔 파일','임시 보관',`${preparedCodes().length}개 게시물`,'held')}${listRow('▤','파일 저장 이력','',`${Object.keys(saveHistory).length}개 게시물`,'save-history')}${listRow('▤','조회·반응 기록','',`${Object.keys(metricStore).length}개`,'data')}${listRow('↻','업데이트',`현재 v${V}`,'','update')}${listRow('⎘','문제 정보 복사','','','copy')}${listRow('×','저장 도구 끄기','','','destroy')}</div>`}
 function storageHtml(){return`${headHtml('저장 위치',true)}<div class="ri98-choice-list"><button data-a="default" class="${saveMode==='default'?'active':''}"><div><b>기본 다운로드</b><small>브라우저의 기본 다운로드 폴더</small></div><span>${saveMode==='default'?'✓':''}</span></button><button data-a="folder" class="${saveMode==='folder'?'active':''}" ${typeof showDirectoryPicker!=='function'?'disabled':''}><div><b>지정 폴더</b><small>${typeof showDirectoryPicker!=='function'?'이 브라우저에서 지원하지 않아요':esc(dirHandle?.name||'한 번 고른 폴더를 다시 사용')}</small></div><span>${saveMode==='folder'?'✓':''}</span></button><button data-a="prompt" class="${saveMode==='prompt'?'active':''}" ${typeof showSaveFilePicker!=='function'?'disabled':''}><div><b>매번 선택</b><small>${typeof showSaveFilePicker!=='function'?'이 브라우저에서 지원하지 않아요':'한 개는 파일 위치, 여러 개는 저장 폴더를 선택'}</small></div><span>${saveMode==='prompt'?'✓':''}</span></button><div class="ri98-list-label">기본 다운로드 · 여러 파일</div><button data-a="multi-individual" class="${multiDownload==='individual'?'active':''}" ${saveJob?'disabled':''}><div><b>개별 다운로드</b><small>각 파일을 브라우저에 요청</small></div><span>${multiDownload==='individual'?'✓':''}</span></button><button data-a="multi-zip" class="${multiDownload==='zip'?'active':''}" ${saveJob?'disabled':''}><div><b>ZIP으로 받기</b><small>파일을 준비한 후 한 번에 받기</small></div><span>${multiDownload==='zip'?'✓':''}</span></button></div>`}
 function dataHtml(){const recs=Object.values(metricStore),snaps=recs.reduce((s,x)=>s+(x.history?.filter(snapshotValid).length||0),0),accounts=new Set(recs.map(x=>x.username).filter(Boolean)).size;return `${headHtml('조회·반응 기록',true)}<div class="ri98-data-summary"><div><b>${recs.length}</b><span>콘텐츠</span></div><div><b>${snaps}</b><span>검증된 기록</span></div><div><b>${accounts}</b><span>계정</span></div></div><div class="ri98-note">${researchButton('export-json','JSON 내보내기')}${researchButton('export-csv','CSV 내보내기')}<p>${storageWarning?'저장공간 기록 실패: 내보내기로 보관해주세요.':'기록은 이 브라우저에만 남아요.'}</p></div>`}
-function researchHtml(){const m=currentModel();return `${headHtml('내용 확인',true)}<div class="ri98-list">${listRow('C','댓글','인스타에서 가져올 수 있는 댓글과 답글','','collect-comments',!m)}${listRow('S','음성 인식','이 기기에서 처리 · 최대 3분','','stt',!researchMedia(m,'stt')||researchBusy.has(m.code+':stt'))}${listRow('O','글자 인식',m?.type==='carousel'?'전체 또는 골라서 인식':'영상은 2초마다 글자를 읽어요','','ocr',!m)}${listRow('S','음성 결과 가져오기','SRT / VTT / TXT / JSON','','import-stt',!m)}${listRow('O','글자 인식 결과 가져오기','TXT / JSON','','import-ocr',!m)}</div>`}
+
 function sheetViewHtml(){
  switch(sheetView){
   case 'content':return sheetMode==='compact'?contentCompactHtml():'';
@@ -1081,7 +1111,6 @@ function sheetViewHtml(){
   case 'data':return dataHtml();
   case 'held':return heldFilesHtml();
   case 'save-history':return saveHistoryHtml();
-  case 'research':return researchHtml();
   default:return '';
  }
 }
@@ -1113,7 +1142,7 @@ function openSheet(view='content',mode='compact'){sheetTrail.length=0;sheetView=
 function closeSheet(){clearTransientSelections();sheet.hidden=true;if(launcher){launcher.hidden=false;syncSurface();launcher.focus({preventScroll:true})}}
 function navigateSheet(view,mode,tab=detailTab){if(view===sheetView&&mode===sheetMode&&tab===detailTab)return;sheetTrail.push([sheetView,sheetMode,detailTab,sheetBody()?.scrollTop||0]);sheetView=view;sheetMode=mode;detailTab=tab;renderSheet()}
 function backSheet(){if(sheetView==='bundle')bundleSelection=null;if(sheetView==='ocr-pick')ocrSelection=null;if(sheetView==='carousel-pick')clearSlideSelection();const previous=sheetTrail.pop()||['content','compact','summary',0];[sheetView,sheetMode,detailTab]=previous;renderSheet();const body=sheetBody();if(body)body.scrollTop=previous[3]||0}
-function openSaveMenu(trigger){const id=currentId();if(id?.code)openGridMenu(id,trigger)}
+
 async function copyDiag(){const folderIssue=folderIssueFor();const text=JSON.stringify({version:V,url:location.href,current:current?{code:current.code,type:current.type,username:current.username}:null,saveMode,activity,infoActivities,folderError:folderIssue?{stage:folderIssue.stage,reason:folderIssue.reason,detail:folderIssue.detail}:null,metricCount:Object.keys(metricStore).length},null,2);if(!navigator.clipboard?.writeText)throw Error('클립보드가 지원되지 않습니다');await navigator.clipboard.writeText(text);notify('진단을 복사했습니다.')}
 async function retryCurrentInfo(){const code=currentId()?.code,generation=surfaceGeneration;if(!code||infoActivities.resolve?.state==='running')return;const here=()=>currentId()?.code===code&&surfaceGeneration===generation;researchActivity(code,'resolve','running','게시물 정보 확인 중');try{await resolveCurrent(true);if(here())researchActivity(code,'resolve','idle')}catch(e){if(!here())return;if(e.name==='AbortError')researchActivity(code,'resolve','idle');else researchActivity(code,'resolve','error','게시물 정보를 확인할 수 없어요.');throw (visibleMedia()?abortError():e)}}
 function changeBundleSelection(a){
@@ -1181,8 +1210,7 @@ async function sheetAct(a,target){
    case 'back':return backSheet();
    case 'detail':return navigateSheet('detail','expanded','summary');
    case 'global':return navigateSheet('global','panel');
-   case 'save':return openSaveMenu(target);
-   case 'storage':case 'data':case 'research':case 'held':case 'save-history':return navigateSheet(a,'panel');
+   case 'storage':case 'data':case 'held':case 'save-history':return navigateSheet(a,'panel');
    case 'video-set':return await withSave(()=>saveVideoSet());
    case 'video':return await withSave(()=>saveVideo());
    case 'audio':return await withSave(()=>saveAudio());
@@ -1256,7 +1284,7 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 #ri98-sheet .ri98-command .primary{flex:1;min-width:44px}
 #ri98-sheet .ri98-compact-meta{margin:0 0 6px;color:#dedee4;font-size:13px;min-height:17px}
 #ri98-sheet .ri98-compact-links{display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap}
-#ri98-sheet .ri98-compact-links{flex-wrap:wrap}#ri98-sheet .ri98-visible-actions{flex-wrap:wrap}#ri98-sheet .ri98-compact-links button{border:0;background:transparent;color:#e1e1e6;font-size:13px;min-height:44px;min-width:44px;padding:0 5px}
+#ri98-sheet .ri98-visible-actions{flex-wrap:wrap}#ri98-sheet .ri98-compact-links button{border:0;background:transparent;color:#e1e1e6;font-size:13px;min-height:44px;min-width:44px;padding:0 5px}
 #ri98-sheet .ri98-subline{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:#b8b8bd}
 #ri98-sheet .ri98-subline button{border:0;background:transparent;color:#ccc;font-size:12px;padding:8px 0;text-align:left}
 #ri98-sheet .ri98-media-retry{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid #878c9e;background:transparent;color:#fff}

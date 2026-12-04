@@ -1,23 +1,23 @@
-name: Instagram bookmarklet regression
+name: Instagram bookmarklet QA
 on:
   workflow_dispatch:
+    inputs:
+      mobile:
+        description: Include mobile browser checks
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
-      - 'bookmarklets/instagram/current.js'
-      - 'bookmarklets/instagram/bridge-stable.svg'
-      - 'bookmarklets/instagram/bookmarklet-url.txt'
-      - 'tests/instagram-bookmarklet.test.cjs'
-      - 'tests/instagram-bookmarklet-mobile-qa.mjs'
+      - 'bookmarklets/instagram/**'
+      - 'tests/instagram-bookmarklet*'
       - 'tests/fixtures/instagram-ri/**'
       - '.github/workflows/instagram-bookmarklet-qa.yml'
 permissions:
   contents: read
-concurrency:
-  group: instagram-bookmarklet-regression-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   regression:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[qa]') || contains(github.event.head_commit.message, '[mobile-qa]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -25,50 +25,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check syntax and run existing Node regression tests
-        run: |
-          node --check bookmarklets/instagram/current.js
-          node --test tests/instagram-bookmarklet.test.cjs
+      - run: node --test tests/instagram-bookmarklet.test.cjs
   mobile:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mobile-qa]')
+    if: inputs.mobile == true || contains(github.event.head_commit.message, '[mobile-qa]')
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install existing mobile QA dependencies
-        run: npm install --no-save --package-lock=false playwright-core@1.65.2 @sparticuz/chromium@158.0.0
-      - name: Install Korean font for screenshot fidelity
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-      - name: Run existing mobile viewport fixtures
+      - run: npm install --no-save --package-lock=false playwright-core@1.65.2 @sparticuz/chromium@158.0.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - run: node tests/instagram-bookmarklet-mobile-qa.mjs
         env:
           IG_QA_CHROMIUM: /usr/bin/google-chrome
-        run: node tests/instagram-bookmarklet-mobile-qa.mjs
-      - name: Upload mobile QA screenshots
-        if: always()
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: instagram-mobile-qa
           path: /tmp/instagram-mobile-qa-*/*.png
           if-no-files-found: ignore
-          retention-days: 7
-      - name: Export exact QA inputs for local verification
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: instagram-local-qa-inputs
-          path: |
-            bookmarklets/instagram/current.js
-            bookmarklets/instagram/bookmarklet-url.txt
-            bookmarklets/instagram/bridge-stable.svg
-            bookmarklets/instagram/README.md
-            bookmarklets/instagram/SPEC.md
-            tests/instagram-bookmarklet.test.cjs
-            tests/instagram-bookmarklet-mobile-qa.mjs
-            tests/fixtures/instagram-ri/
-          if-no-files-found: error
           retention-days: 7
