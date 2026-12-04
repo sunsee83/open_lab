@@ -1,16 +1,17 @@
 (()=>{
 'use strict';
-const K='__RISAVE0931',V='0.9.31';
+const K='__RISAVE0932',V='0.9.32';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
-for(const k of [K,'__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
+for(const k of [K,'__RISAVE0931','__RISAVE0930','__RISAVE0929','__RISAVE0928','__RISAVE0927','__RISAVE0926','__RISAVE0925','__RISAVE0924','__RISAVE0923','__RISAVE0922','__RISAVE0921','__RISAVE0920','__RISAVE0919','__RISAVE0918','__RISAVE0917','__RISAVE0916','__RISAVE0915','__RISAVE0914','__RISAVE0913','__RISAVE0912','__RISAVE0911','__RISAVE0910','__RISAVE099','__RISAVE098','__RISAVE097','__RISAVE096','__RISAVE095','__RISAVE094','__RISAVE093','__RISAVE092','__RISAVE091','__RISAVE090','__RISAVE089','__RISAVE088','__RISAVE087','__RISAVE086','__RISAVE085','__RISAVE084','__RISAVE083'])try{window[k]?.destroy?.()}catch{}
 let sheet,launcher,toast,menu,obs,reelMetrics,dirHandle=null,current=null;
 let saveMode=readStorage(MODEKEY)||'default',sheetMode='compact',sheetView='content',detailTab='summary',ensureQueued=false,routeTick='';
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
 const inFlight=new Map(),failures=new Map(),controllers=new Set(),timers=new Set(),intervals=new Set(),jobs=new Set(),apiTasks=[];
 const CACHE_MS=600000,RETRY_MS=30000;
+let accountMetricIndex=null;const nativeReadAt=new Map();
 let apiBlockedUntil=0,visibleBusy=false,saveJob=false;const preparedDownloads=new Map(),preparedArchives=new Map(),folderIssues=new Map();let dirRevision=0;let dirWrites=Promise.resolve();
 let slideSelection=null,ocrSelection=null,bundleSelection=null;const sheetTrail=[];
 let saveScope=null,surfaceGeneration=0,batchChild=false;const infoActivities=Object.create(null),batchRecords=new Map();
@@ -261,17 +262,54 @@ function persistMetric(rec){
   for(const k of ['views','likes','comments','reposts']){const n=scalarNum(rec[k]);if(n===undefined)continue;if(rec.source==='native'&&next[k]!==undefined&&next.sources[k]?.source!=='native')continue;next[k]=n;next.sources[k]={source:rec.source||'unknown',at:rec.apiAt||rec.nativeAt||Date.now()}}
   next.history=(Array.isArray(old.history)?old.history:[]).filter(snapshotValid).filter(x=>Date.now()-x.t<=14*86400000);
   if(rec.source==='api'&&scalarNum(rec.views)!==undefined){const now=Number(rec.apiAt)||Date.now(),last=next.history.at(-1);next.viewsAt=now;if(!last||now-last.t>=1800000||last.v!==rec.views)next.history.push({t:now,v:rec.views,source:'api'})}
-  next.history=next.history.slice(-700);metricStore[rec.shortcode]=next;writeMetrics();return next;
+  next.history=next.history.slice(-700);metricStore[rec.shortcode]=next;
+  if(['username','type','views','postedAt','postedAtMs'].some(k=>old[k]!==next[k])||old.schema!==next.schema)accountMetricIndex=null;
+  writeMetrics();return next;
+}
+function accountOwner(rec){const owner=String(rec?.username||'').toLowerCase();return owner==='unknown'?'':owner}
+function publicationTime(rec){return Number(rec?.postedAtMs)||Date.parse(rec?.postedAt)||0}
+function accountSamples(owner){
+ if(!accountMetricIndex){
+  accountMetricIndex=new Map();
+  for(const rec of Object.values(metricStore)){
+   const key=accountOwner(rec);
+   if(rec?.schema!==2||!key||!(scalarNum(rec.views)>0)||!(publicationTime(rec)>0))continue;
+   if(!accountMetricIndex.has(key))accountMetricIndex.set(key,[]);
+   accountMetricIndex.get(key).push(rec);
+  }
+  for(const list of accountMetricIndex.values())list.sort((a,b)=>publicationTime(b)-publicationTime(a)||String(a.shortcode).localeCompare(String(b.shortcode)));
+ }
+ return accountMetricIndex.get(owner)||[];
+}
+function accountBaseline(rec){
+ const owner=accountOwner(rec),type=rec?.type,views=scalarNum(rec?.views);
+ if(!owner||!(views>0))return null;
+ const peers=accountSamples(owner).filter(x=>x.shortcode!==rec.shortcode&&(!type||type==='unknown'||x.type===type)).slice(0,20);
+ if(peers.length<5)return {count:peers.length,median:null,type:type||null};
+ const values=peers.map(x=>Number(x.views)).sort((a,b)=>a-b),mid=Math.floor(values.length/2),median=values.length%2?values[mid]:(values[mid-1]+values[mid])/2;
+ return {count:peers.length,median,type:type||null};
+}
+function metricObservation(rec,key){
+ const x=rec?.sources?.[key],at=Number(x?.at||(key==='views'?rec?.viewsAt:0));
+ return at>0&&at<=Date.now()&&['api','native'].includes(x?.source)?{at,source:x.source}:null;
 }
 function deriveMetric(rec){
-  if(!rec)return {};const views=scalarNum(rec.views);let er,growth,multiple;
-  if(views>0&&['likes','comments','reposts'].every(k=>scalarNum(rec[k])!==undefined))er=(Number(rec.likes)+Number(rec.comments)+Number(rec.reposts))/views*100;
-  const at=Number(rec.viewsAt)||0;let best=null,delta=Infinity;
-  if(at&&Date.now()-at<CACHE_MS)for(const x of rec.history||[]){if(!snapshotValid(x)||x.v<=0)continue;const age=at-x.t;if(age<18*3600000||age>32*3600000)continue;const d=Math.abs(age-24*3600000);if(d<delta){delta=d;best=x}}
-  if(best&&views>=best.v)growth=(views-best.v)/best.v*100;
-  const owner=String(rec.username||'').toLowerCase();
-  if(owner&&owner!=='unknown'&&views>0){const posted=x=>Number(x.postedAtMs)||Date.parse(x.postedAt)||0;const list=Object.values(metricStore).filter(x=>x&&x.schema===2&&x.shortcode!==rec.shortcode&&String(x.username||'').toLowerCase()===owner&&scalarNum(x.views)>0&&posted(x)>0).sort((a,b)=>posted(b)-posted(a)).slice(0,20);if(list.length>=5){const values=list.map(x=>Number(x.views)).sort((a,b)=>a-b),mid=Math.floor(values.length/2),median=values.length%2?values[mid]:(values[mid-1]+values[mid])/2;if(median>0)multiple=views/median}}
-  return {er,growth,multiple};
+ if(!rec)return {};const views=scalarNum(rec.views);let er,growth,multiple,erApprox=false;
+ const at=Number(rec.viewsAt)||0,observations=['views','likes','comments','reposts'].map(k=>metricObservation(rec,k));
+ if(views>0&&['likes','comments','reposts'].every(k=>scalarNum(rec[k])!==undefined)&&observations.every(Boolean)){
+  const times=observations.map(x=>x.at);
+  if(Math.max(...times)-Math.min(...times)<=CACHE_MS){er=(Number(rec.likes)+Number(rec.comments)+Number(rec.reposts))/views*100;erApprox=observations.some(x=>x.source==='native')}
+ }
+ let best=null,delta=Infinity;
+ if(at>0&&at<=Date.now()&&Date.now()-at<CACHE_MS)for(const x of rec.history||[]){
+  if(!snapshotValid(x)||x.v<=0)continue;
+  const age=at-x.t;if(age<18*3600000||age>32*3600000)continue;
+  const d=Math.abs(age-24*3600000);if(d<delta){delta=d;best=x}
+ }
+ if(best&&views>=best.v)growth=(views-best.v)/best.v*100;
+ const baseline=accountBaseline(rec);
+ if(baseline?.median>0)multiple=views/baseline.median;
+ return {er,growth,multiple,erApprox,baseline,growthBaseline:growth===undefined?null:{views:best.v,at:best.t,hours:(at-best.t)/3600000}};
 }
 function fmtCount(v){if(v===undefined||v===null||v==='')return'';const n=Number(v);if(!Number.isFinite(n)||n<0)return'';if(n>=1e8)return`${(n/1e8).toFixed(n>=1e9?0:1).replace(/\.0$/,'')}억`;if(n>=1e4)return`${(n/1e4).toFixed(n>=1e5?0:1).replace(/\.0$/,'')}만`;if(n>=1e3)return`${(n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')}K`;return String(Math.round(n))}
 function fmtPct(v,sign=false){if(v===undefined||!Number.isFinite(Number(v)))return'';const n=Number(v),s=(sign&&n>0)?'+':'';return`${s}${(Math.abs(n)>=10?n.toFixed(1):n.toFixed(2)).replace(/0+$/,'').replace(/\.$/,'')}%`}
@@ -284,7 +322,19 @@ function buttonMetric(root,terms){if(!root)return undefined;for(const b of root.
 }return undefined}
 function textMetric(root,patterns){const txt=[...root.querySelectorAll('a[href*="/liked_by"],a[href*="/comments"]')].filter(x=>!ownNode(x)).map(nativeText).join(' ');for(const re of patterns){const m=txt.match(re);if(m){const n=cleanCount(m[1]);if(n!==undefined)return n}}return undefined}
 function nativeMetrics(root){if(!root)return{};const likes=buttonMetric(root,['좋아요','like','unlike'])??textMetric(root,[/좋아요\s*([\d,.]+\s*(?:만|천|억|[KkMm])?)/i,/([\d,.]+\s*(?:만|천|억|[KkMm])?)\s*likes?/i]);const comments=buttonMetric(root,['댓글','comment'])??textMetric(root,[/댓글\s*([\d,.]+\s*(?:만|천|억|[KkMm])?)/i,/([\d,.]+\s*(?:만|천|억|[KkMm])?)\s*comments?/i]);const reposts=buttonMetric(root,['재게시','repost'])??textMetric(root,[/재게시\s*([\d,.]+\s*(?:만|천|억|[KkMm])?)/i,/([\d,.]+\s*(?:만|천|억|[KkMm])?)\s*reposts?/i]);const time=root.querySelector('time[datetime]')?.getAttribute('datetime')||'';let postedAt='';if(time){const d=new Date(time);if(!Number.isNaN(d.getTime()))postedAt=d.toISOString().slice(0,10)}return{likes,comments,reposts,postedAt}}
-function mergeNative(code,root){if(destroyed||!code||!root||ownNode(root))return;const now=Date.now(),stored=metricStore[code],old=stored?.schema===2?stored:{};if(now-(old.nativeAt||0)<3000)return;const n=nativeMetrics(root),patch={shortcode:code,nativeAt:now,source:'native'};for(const k of ['likes','comments','reposts'])if(n[k]!==undefined&&(old[k]===undefined||old.sources?.[k]?.source==='native'))patch[k]=n[k];if(n.postedAt&&!old.postedAt)patch.postedAt=n.postedAt;if(Object.keys(patch).length>3)persistMetric(patch)}
+function mergeNative(code,root){
+ if(destroyed||!code||!root||ownNode(root))return;
+ const now=Date.now(),stored=metricStore[code],old=stored?.schema===2?stored:{};
+ const needed=['likes','comments','reposts'].filter(k=>old[k]===undefined||old.sources?.[k]?.source==='native');
+ if(!needed.length&&old.postedAt)return;
+ if(now-Math.max(old.nativeAt||0,nativeReadAt.get(code)||0)<3000)return;
+ nativeReadAt.delete(code);nativeReadAt.set(code,now);
+ while(nativeReadAt.size>300)nativeReadAt.delete(nativeReadAt.keys().next().value);
+ const n=nativeMetrics(root),patch={shortcode:code,nativeAt:now,source:'native'};
+ for(const k of needed)if(n[k]!==undefined)patch[k]=n[k];
+ if(n.postedAt&&!old.postedAt)patch.postedAt=n.postedAt;
+ if(Object.keys(patch).length>3)persistMetric(patch);
+}
 async function resolve(code,kind='p',force=false){
   live();if(!/^[A-Za-z0-9_-]+$/.test(code||''))throw Error('올바른 shortcode 없음');
   const cached=freshModel(code);if(!force&&cached)return cached;if(inFlight.has(code))return inFlight.get(code);
@@ -294,7 +344,7 @@ async function resolve(code,kind='p',force=false){
     live();if(!item)throw last||Error('콘텐츠 원본 정보 없음');const m={code,kind,item,username:usernameOf(item),type:mediaType(item),children:childItems(item),fetchedAt:Date.now()};cache.set(code,m);failures.delete(code);persistMetric(metricFromItem(item,code,kind));captureCaption(m);refreshVisibleMetrics();return m;
   })();inFlight.set(code,task);try{return await task}catch(error){if(!destroyed&&error.name!=='AbortError')failures.set(code,{at:Date.now(),error});throw error}finally{if(inFlight.get(code)===task)inFlight.delete(code)}
 }
-async function resolveCurrent(force=false){const id=currentId(),epoch=++scanEpoch;if(!id?.code){current=null;renderSheet();throw Error('현재 콘텐츠 shortcode를 찾지 못함')}if(current?.code!==id.code){current=null;renderSheet()}const m=await resolve(id.code,id.kind,force);live();if(epoch!==scanEpoch||currentId()?.code!==id.code)throw abortError('화면이 변경되었습니다');current=m;renderSheet();refreshVisibleMetrics();return m}
+async function resolveCurrent(force=false){const id=currentId(),epoch=++scanEpoch;if(!id?.code){current=null;renderSheet();throw Error('현재 콘텐츠 shortcode를 찾지 못함')}if(current?.code!==id.code){current=null;renderSheet()}const m=await resolve(id.code,id.kind,force);live();if(epoch!==scanEpoch||currentId()?.code!==id.code)throw abortError('화면이 변경되었습니다');current=m;refreshVisibleMetrics();return m}
 function base(m){return`IG_${safe(m?.code)}`}
 function ext(type,url=''){type=String(type||'').toLowerCase();if(type.includes('png')||/\.png(?:[?#]|$)/i.test(url))return'png';if(type.includes('webp')||/\.webp(?:[?#]|$)/i.test(url))return'webp';if(type.includes('avif')||/\.avif(?:[?#]|$)/i.test(url))return'avif';return'jpg'}
 function names(m){return{video:`${base(m)}.mp4`,audio:`${base(m)}_a.m4a`,frame:`${base(m)}_f.jpg`}}
@@ -525,7 +575,7 @@ async function saveVideoSet(m,retryRecord=null){
   return result.names;
  }catch(e){if(e.name==='AbortError')activityClear();else activitySet('all3','error','파일 저장 실패',err(e));throw e}
 }
-function metricValues(rec){if(rec?.schema!==2)rec=null;const d=deriveMetric(rec||{});return{views:fmtCount(rec?.views),likes:fmtCount(rec?.likes),comments:fmtCount(rec?.comments),reposts:fmtCount(rec?.reposts),er:fmtPct(d.er),growth:fmtPct(d.growth,true),multiple:fmtMul(d.multiple),date:shortDate(rec?.postedAt)}}
+function metricValues(rec){if(rec?.schema!==2)rec=null;const d=deriveMetric(rec||{});return{views:fmtCount(rec?.views),likes:fmtCount(rec?.likes),comments:fmtCount(rec?.comments),reposts:fmtCount(rec?.reposts),er:d.erApprox?'≈'+fmtPct(d.er):fmtPct(d.er),growth:fmtPct(d.growth,true),multiple:fmtMul(d.multiple),date:shortDate(rec?.postedAt)}}
 function gridRows(code){const rec=metricStore[code];if(!rec)return{row1:['','','',''],row2:['','','','']};const v=metricValues(rec);return{row1:[v.views?`▶${v.views}`:'',v.likes?`♥${v.likes}`:'',v.comments?`●${v.comments}`:'',v.reposts?`↻${v.reposts}`:''],row2:[v.er?`ER ${v.er}`:'',v.growth?`24h ${v.growth}`:'',v.multiple||'',v.date||'']}}
 function gridAnchors(){return [...document.querySelectorAll('a[href*="/reel/"],a[href*="/reels/"],a[href*="/p/"],a[href*="/tv/"]')].map(a=>{const id=parseHref(a.getAttribute('href')||''),img=a.querySelector('img');if(!id||!img)return null;const w=a.offsetWidth||img.offsetWidth||0,h=a.offsetHeight||img.offsetHeight||0;if(w<70||h<70||w>innerWidth*.52||h>w*1.7)return null;return{a,id}}).filter(Boolean)}
 function gridTargetId(){const xs=gridAnchors().map(x=>({...x,r:x.a.getBoundingClientRect()})).filter(x=>x.r.bottom>0&&x.r.top<innerHeight&&x.r.right>0&&x.r.left<innerWidth);if(!xs.length)return null;const cy=innerHeight/2;xs.sort((a,b)=>Math.abs((a.r.top+a.r.bottom)/2-cy)-Math.abs((b.r.top+b.r.bottom)/2-cy));return xs[0]?.id||null}
@@ -538,7 +588,7 @@ function ensureFeed(){const valid=new Set();for(const {article,id,media} of feed
 function ensureCards(){frameId=0;ensureQueued=false;if(destroyed)return;const xs=gridAnchors(),valid=new Set(xs.map(x=>x.a));document.querySelectorAll('a.ri98-host').forEach(a=>{if(!valid.has(a))removeCardUi(a)});for(const {a,id} of xs)ensureCard(a,id);ensureFeed();syncSurface()}
 function scheduleEnsure(){if(destroyed||ensureQueued)return;ensureQueued=true;frameId=requestAnimationFrame(ensureCards)}
 function queueResolve(id){if(destroyed||Date.now()<apiBlockedUntil||!id?.code||freshModel(id.code)||pending.has(id.code)||inFlight.has(id.code))return;const rec=metricStore[id.code],failed=failures.get(id.code);if(failed&&Date.now()-failed.at<RETRY_MS)return;if(rec?.schema===2&&Date.now()-Number(rec.apiAt||0)<CACHE_MS)return;if(queue.length>=40){const dropped=queue.shift();if(dropped)pending.delete(dropped.code)}pending.add(id.code);queue.push(id);pump()}
-function pump(){while(!destroyed&&!saveJob&&workers<2&&queue.length&&Date.now()>=apiBlockedUntil){const id=queue.shift();workers++;resolve(id.code,id.kind).catch(()=>{}).finally(()=>{pending.delete(id.code);workers--;if(!destroyed){refreshVisibleMetrics();pump()}})}}
+function pump(){while(!destroyed&&!saveJob&&workers<2&&queue.length&&Date.now()>=apiBlockedUntil){const id=queue.shift();workers++;resolve(id.code,id.kind).catch(()=>{}).finally(()=>{pending.delete(id.code);workers--;if(!destroyed)pump()})}}
 function onGridSave(e){e.preventDefault();e.stopImmediatePropagation();const b=e.currentTarget,a=b.closest('a'),id=parseHref(a?.getAttribute('href')||'');if(id)openGridMenu(id,b)}
 function positionMenu(trigger){if(!menu)return;const r=trigger.getBoundingClientRect(),mr=menu.getBoundingClientRect(),bottomLimit=Math.max(120,innerHeight-78);let left=Math.max(6,Math.min(innerWidth-mr.width-6,r.left)),top=r.bottom+6;if(top+mr.height>bottomLimit)top=Math.max(8,r.top-mr.height-6);menu.style.left=`${left}px`;menu.style.top=`${top}px`}
 function addMenuButton(label,fn,wide=false){const owner=menu,b=document.createElement('button');b.textContent=label;if(wide)b.className='wide';b.onclick=async e=>{e.preventDefault();e.stopPropagation();if(menu!==owner)return;const trigger=menu?.__trigger,html=trigger?.innerHTML,targetCode=menu?.__targetCode;closeMenu();if(saveJob){notify('이미 저장 작업이 진행 중입니다.');return}try{if(trigger){trigger.innerHTML='<span class="ri98-spinner"></span>';trigger.disabled=true}await withSave(fn,targetCode);live();if(trigger)trigger.textContent=saveMode==='default'?'↓':'✓'}catch(x){if(!destroyed&&trigger)trigger.textContent=x.name==='AbortError'?'': '!';if(!destroyed&&x.name!=='AbortError')notify(x.message||'저장에 실패했습니다.')}finally{if(trigger&&!destroyed)later(()=>{trigger.innerHTML=html||dlIcon;trigger.disabled=false},1100)}};menu.appendChild(b)}
@@ -546,6 +596,7 @@ function openGridMenu(id,trigger){closeMenu();menu=document.createElement('div')
 function closeMenu(){menu?.remove();menu=null}
 function modeLabel(){return saveMode==='folder'?(dirHandle?.name?`지정 폴더 · ${dirHandle.name}`:'지정 폴더'):saveMode==='prompt'?'매번 선택':'기본 다운로드'}
 function currentRecord(){const id=currentId()?.code;return id?metricStore[id]||null:null}
+function currentModel(id=currentId()){return id?.code&&current?.code===id.code?current:null}
 function researchCells(rec,placeholder='확인중'){const v=metricValues(rec||{});return metricDefs.map(([key,label])=>({key,label,value:v[key]||placeholder,known:!!v[key]}))}
 function renderResearchGrid(el,rec,compact=false){if(destroyed||!el)return;setHtml(el,researchCells(rec,compact?'·':'확인중').map(x=>`<div class="${x.known?'known':'pending'}"><span>${x.label}</span><b>${esc(x.value)}</b></div>`).join(''))}
 function researchGridHtml(rec,cls='',placeholder='확인 중'){return`<div class="ri98-research-grid ${cls}">${researchCells(rec,placeholder).map(x=>`<div class="${x.known?'known':'pending'}"><span>${x.label}</span><b>${esc(x.value)}</b></div>`).join('')}</div>`}
@@ -560,21 +611,21 @@ function readableSaveDetail(detail,status=activity){
  return detail.replace(/^(?:Error|TypeError|DOMException|[A-Za-z]+Error): /,'');
 }
 function activityHtml(showStatus=true,showFiles=true,status=activity){const files=showFiles?folderRepairHtml()+retryBatchHtml()+preparedHtml():'';if(!showStatus||!status||status.state==='idle')return files;const detail=readableSaveDetail(status.detail||'',status);return '<div role="status" class="ri98-activity '+(status.state==='error'?'error':'')+'"><span class="dot"></span><div><b>'+esc(status.message)+'</b>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div></div>'+files}
-function typeLabel(){return current?.type==='video'?'동영상':current?.type==='photo'?'사진 1장':current?.type==='carousel'?(expectedSlides(current)?expectedSlides(current)+'장 게시물':'여러 장 게시물'):'게시물'}
+function typeLabel(m=currentModel()){return m?.type==='video'?'동영상':m?.type==='photo'?'사진 1장':m?.type==='carousel'?(expectedSlides(m)?expectedSlides(m)+'장 게시물':'여러 장 게시물'):'게시물'}
 function headHtml(title,back=false){return`<header class="ri98-head">${back?'<button data-a="back" class="icon" aria-label="뒤로">‹</button>':'<span class="ri98-head-slot" aria-hidden="true"></span>'}<h2 class="ri98-title">${esc(title)}</h2><button data-a="close" class="icon" aria-label="접기">⌄</button></header>`}
 function isInfoActivity(){return ['resolve','comments','stt','ocr'].includes(activity.kind)}
 function contentCompactHtml(){
- const id=currentId(),reel=reelView(),known=expectedSlides(current),carousel=current?.type==='carousel'&&current.children?.length>1&&current.children.length===known;
- const action=carousel?'carousel-pick':current?.type==='photo'?'photo':current?.type==='video'?'video':'retry';
- const label=action==='carousel-pick'?(current.children.some(isVideo)?'골라 저장':'사진 골라 저장'):action==='photo'?'사진 저장':action==='video'?(reel?'릴스 저장':'동영상 저장'):!id?(reel?'저장할 릴스 없음':'저장할 게시물 없음'):'다시 확인';
- const checking=infoActivities.resolve?.state==='running',failure=id&&failures.get(id.code),waiting=id&&!current&&(checking||!failure),saveFailed=activity.state==='error'&&!isInfoActivity()&&!folderIssueFor(id?.code),blocked=visibleBusy||saveJob;
- const shown=id&&(!current||current.type==='carousel'&&!carousel||saveFailed)&&visibleMedia(id);
+ const id=currentId(),model=currentModel(id),reel=reelView(),known=expectedSlides(model),carousel=model?.type==='carousel'&&model.children?.length>1&&model.children.length===known;
+ const action=carousel?'carousel-pick':model?.type==='photo'?'photo':model?.type==='video'?'video':'retry';
+ const label=action==='carousel-pick'?(model.children.some(isVideo)?'골라 저장':'사진 골라 저장'):action==='photo'?'사진 저장':action==='video'?(reel?'릴스 저장':'동영상 저장'):!id?(reel?'저장할 릴스 없음':'저장할 게시물 없음'):'다시 확인';
+ const checking=infoActivities.resolve?.state==='running',failure=id&&failures.get(id.code),waiting=id&&!model&&(checking||!failure),saveFailed=activity.state==='error'&&!isInfoActivity()&&!folderIssueFor(id?.code),blocked=visibleBusy||saveJob;
+ const shown=id&&(!model||model.type==='carousel'&&!carousel||saveFailed)&&visibleMedia(id);
  const all=carousel?'carousel':shown&&nativeCarousel(shown)?'visible-all':'';
- const onlyScreen=shown&&(!current||current.type==='carousel'&&!carousel),primaryAction=onlyScreen?'visible':action,primaryLabel=onlyScreen?(shown.video?'화면 영상 저장':reel?'표지 사진 저장':'현재 사진 저장'):checking&&action==='retry'?'확인 중':label;
- const subtitle=onlyScreen?'':current&&action!=='retry'?((current.username&&current.username!=='unknown'?'@'+current.username+' · ':'')+typeLabel()):!id?(reel?'릴스를 먼저 열어주세요.':'게시물을 먼저 열어주세요.'):waiting?'저장할 파일을 찾는 중이에요.':'저장할 파일을 찾지 못했어요.';
- const secondary=all?`<button data-a="${all}" ${blocked?'disabled':''}>전체 저장</button>`:current||shown?'<button data-a="media">'+(reel&&current?'음원·표지':'저장 옵션')+'</button>':'';
+ const onlyScreen=shown&&(!model||model.type==='carousel'&&!carousel),primaryAction=onlyScreen?'visible':action,primaryLabel=onlyScreen?(shown.video?'화면 영상 저장':reel?'표지 사진 저장':'현재 사진 저장'):checking&&action==='retry'?'확인 중':label;
+ const subtitle=onlyScreen?'':model&&action!=='retry'?((model.username&&model.username!=='unknown'?'@'+model.username+' · ':'')+typeLabel()):!id?(reel?'릴스를 먼저 열어주세요.':'게시물을 먼저 열어주세요.'):waiting?'저장할 파일을 찾는 중이에요.':'저장할 파일을 찾지 못했어요.';
+ const secondary=all?`<button data-a="${all}" ${blocked?'disabled':''}>전체 저장</button>`:model||shown?'<button data-a="media">'+(reel&&model?'음원·표지':'저장 옵션')+'</button>':'';
  const fallback=onlyScreen?'<small class="ri98-fallback-note">'+(all==='visible-all'?'전체 저장은 화면에서 보이는 파일을 모아요.':'화면에 보이는 파일을 저장해요.')+'</small>':'';
- const extra=saveFailed&&shown?`<div class="ri98-command ri98-visible-actions">${onlyScreen?'':'<button data-a="visible">화면 파일 저장</button>'}<button data-a="open-visible">파일 열기</button></div>`:saveFailed&&current&&current.type!=='carousel'?'<div class="ri98-command"><button data-a="open-original">파일 주소 열기</button></div>':'';
+ const extra=saveFailed&&shown?`<div class="ri98-command ri98-visible-actions">${onlyScreen?'':'<button data-a="visible">화면 파일 저장</button>'}<button data-a="open-visible">파일 열기</button></div>`:saveFailed&&model&&model.type!=='carousel'?'<div class="ri98-command"><button data-a="open-original">파일 주소 열기</button></div>':'';
  return headHtml(reel?'릴스 저장':'게시물 저장')+`<div class="ri98-compact-body">${subtitle?'<p class="ri98-compact-meta">'+esc(subtitle)+'</p>':''}<div class="ri98-command ri98-main-actions">${secondary}<button class="primary" data-a="${primaryAction}" ${blocked||!id||waiting&&!onlyScreen||checking&&primaryAction==='retry'?'disabled':''}>${primaryLabel}</button></div>${activityHtml(!isInfoActivity())}${extra}${fallback}<div class="ri98-compact-links"><button data-a="storage" aria-label="저장 위치 변경" title="${esc(modeLabel())}">저장 위치 ›</button>${all?'<button data-a="media">저장 옵션</button>':''}<button data-a="detail">게시물 정보</button><button data-a="global">설정</button></div></div>`;
 }
 const detailTabs=[
@@ -642,6 +693,7 @@ function bundleAvailability(p,m,key){
 }
 function openBundle(){const p=postMaterial();bundleSelection={code:p.code,fields:new Set(savedBundleFields())};navigateSheet('bundle','panel')}
 function bundleHtml(){
+ if(!currentId()?.code)return headHtml('자료 묶음',true)+emptyTab('게시물을 다시 선택해주세요.');
  const p=postMaterial(),m=current?.code===p.code?current:null,state=bundleSelection;
  if(!state||state.code!==p.code)return headHtml('자료 묶음',true)+emptyTab('게시물을 다시 선택해주세요.');
  const active=state.fields;
@@ -709,17 +761,32 @@ async function exportBundle(){
  }catch(e){if(e.name==='AbortError')activityClear();else activitySet('bundle','error','자료 ZIP 저장 실패',err(e));throw e}
 }
 function materialActions(id){if(!id?.code)return '';return panelCard('수집 자료','<div class="ri98-tab-actions">'+researchButton('copy-source','출처 복사')+researchButton('copy-material','자료 복사')+researchButton('export-post-txt','TXT 저장',saveJob)+researchButton('export-post-json','JSON 저장',saveJob)+researchButton('open-bundle','자료 ZIP',saveJob)+'</div>'+ (activity.kind==='material'?activityHtml(true,true):''))}
+function metricTime(at){const n=Number(at);if(!Number.isFinite(n)||n<=0||n>Date.now())return '';const d=new Date(n);return [d.getMonth()+1,d.getDate()].join('/')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function metricEvidenceHtml(rec){
+ if(rec?.schema!==2)return '';
+ const d=deriveMetric(rec),rows=[];
+ for(const [key,label] of metricDefs.slice(0,4)){
+  if(scalarNum(rec[key])===undefined)continue;
+  const obs=metricObservation(rec,key),when=metricTime(obs?.at);
+  rows.push('<div><span>'+esc(label)+'</span><b>'+esc(Number(rec[key]).toLocaleString('ko-KR'))+(obs?.source==='native'?' (화면 값)':'')+'</b><small>'+esc(when?(when+' 확인'):'확인 시각 없음')+'</small></div>');
+ }
+ if(d.er!==undefined)rows.push('<div><span>반응률</span><b>'+esc((d.erApprox?'약 ':'')+fmtPct(d.er))+'</b><small>좋아요 + 댓글 + 재게시 ÷ 조회수 · 10분 이내 관측값</small></div>');
+ else if(scalarNum(rec.views)>0)rows.push('<div><span>반응률</span><small>같은 시간대의 조회·반응 기록이 필요해요.</small></div>');
+ if(d.growthBaseline)rows.push('<div><span>24시간 변화</span><b>'+esc(fmtPct(d.growth,true))+'</b><small>'+esc(metricTime(d.growthBaseline.at)+' · '+fmtCount(d.growthBaseline.views)+'회, '+d.growthBaseline.hours.toFixed(1)+'시간 전')+'</small></div>');
+ if(d.baseline)rows.push('<div><span>평소 대비</span><b>'+esc(d.baseline.median>0?fmtMul(d.multiple):'비교 기록 부족')+'</b><small>'+esc((d.baseline.type&&d.baseline.type!=='unknown'?'같은 유형의 ':'')+'수집 기록 '+d.baseline.count+'개'+(d.baseline.median>0?' · 중앙값 '+fmtCount(d.baseline.median)+'회':' · 최소 5개 필요'))+'</small></div>');
+ return rows.length?'<details class="ri98-metric-evidence"><summary>수치 원본·계산 기준</summary><div>'+rows.join('')+'</div></details>':'';
+}
 function summaryTab(){
- const r=currentRecord(),id=currentId(),unavailable=id&&failures.has(id.code)&&!current;
+ const r=currentRecord(),id=currentId(),m=currentModel(id),unavailable=id&&failures.has(id.code)&&!m;
  const checking=infoActivities.resolve?.state==='running',reported=infoActivities.resolve?.state==='error';
  const info=unavailable?'<div class="ri98-research-card">'+(checking||reported?'':'<p class="ri98-tab-text">조회·반응 같은 게시물 정보를 확인할 수 없어요.</p>')+'<button type="button" data-a="retry" '+(checking?'disabled':'')+'>게시물 정보 다시 확인</button></div>':'';
- return info+`<section class="ri98-section"><h4>조회·반응</h4>${r?researchGridHtml(r,'summary','미확인'):unavailable?'':emptyTab('표시할 조회·반응이 없어요.')}</section><section class="ri98-section"><h4>기본 정보</h4><div class="ri98-info"><div><span>계정</span><b>${esc(current?.username&&current.username!=='unknown'?'@'+current.username:'미확인')}</b></div><div><span>유형</span><b>${esc(typeLabel())}</b></div><div><span>게시물 코드</span><b>${esc(id?.code||'미확인')}</b></div></div></section>`+materialActions(id);
+ return info+`<section class="ri98-section"><h4>조회·반응</h4>${r?researchGridHtml(r,'summary','미확인')+metricEvidenceHtml(r):unavailable?'':emptyTab('표시할 조회·반응이 없어요.')}</section><section class="ri98-section"><h4>기본 정보</h4><div class="ri98-info"><div><span>계정</span><b>${esc(m?.username&&m.username!=='unknown'?'@'+m.username:r?.username&&r.username!=='unknown'?'@'+r.username:'미확인')}</b></div><div><span>유형</span><b>${esc(typeLabel())}</b></div><div><span>게시물 코드</span><b>${esc(id?.code||'미확인')}</b></div></div></section>`+materialActions(id);
 }
 function emptyTab(message){return '<p class="ri98-tab-empty">'+esc(message)+'</p>'}
 function panelCard(title,body){return '<section class="ri98-research-card"><h4>'+esc(title)+'</h4>'+body+'</section>'}
 function panelText(text){return '<p class="ri98-tab-text">'+esc(text)+'</p>'}
 function contentTab(){
- const r=researchRecord(),m=current,busy=k=>researchBusy.has((m?.code||'')+':'+k);
+ const r=researchRecord(),m=currentModel(),busy=k=>researchBusy.has((m?.code||'')+':'+k);
  const caption=panelCard('게시물 본문',r.caption?panelText(r.caption)+researchButton('copy-caption','본문 복사'):emptyTab(m?'게시물에 표시할 본문이 없어요.':'게시물 본문을 가져오지 못했어요.'));
  const speech=panelCard('음성 인식',panelText(m&&!researchMedia(m,'stt')?'이 게시물에는 인식할 수 있는 영상이 없어요.':m?.type==='carousel'?'여러 장 게시물에서는 첫 번째로 인식할 수 있는 영상의 음성을 글로 바꿔요.':'이 기기에서 영상의 음성을 글로 바꿔요. 처음에는 인식 파일을 내려받아요.')
   +'<div class="ri98-tab-actions">'+researchButton('stt',busy('stt')?'인식 중…':'음성 인식',!researchMedia(m,'stt')||busy('stt'))+researchButton('import-stt','음성 결과 가져오기',!m||busy('stt'))+'</div>'
@@ -730,10 +797,10 @@ function contentTab(){
  return caption+speech+ocr;
 }
 function commentsTab(){
- const c=researchRecord().comments,rows=c?.rows||[],busy=!!current&&researchBusy.has(current.code+':comments'),counts={};
+ const m=currentModel(),c=researchRecord().comments,rows=c?.rows||[],busy=!!m&&researchBusy.has(m.code+':comments'),counts={};
  for(const row of rows)for(const label of row.labels||[])counts[label]=(counts[label]||0)+1;
- const status=!current?'게시물 정보를 불러온 뒤 댓글을 가져올 수 있어요.':busy?'댓글을 가져오는 중이에요.':!c?'아직 댓글을 가져오지 않았어요.':c.error?(rows.length?'지금 볼 수 있는 댓글 '+rows.length+'개 · 전체를 가져오지 못했어요.':'댓글을 가져오지 못했어요. 다시 시도할 수 있어요.'):!rows.length?'가져올 수 있는 댓글이 없어요.':'댓글 '+rows.length+'개 · 답글 '+rows.reduce((n,x)=>n+(x.replies?.length||0),0)+'개'+(c.hasMore?' · 아직 가져오지 않은 댓글이 있어요.':'');
- return panelCard('댓글 가져오기',panelText(status)+researchButton('collect-comments',busy?'가져오는 중…':c?'댓글 다시 가져오기':'댓글 가져오기',!current||busy)+panelText('답글은 인스타에서 미리 볼 수 있는 범위만 보여요.')+(rows.length?researchButton('copy-comments','댓글 복사'):''))
+ const status=!m?'게시물 정보를 불러온 뒤 댓글을 가져올 수 있어요.':busy?'댓글을 가져오는 중이에요.':!c?'아직 댓글을 가져오지 않았어요.':c.error?(rows.length?'지금 볼 수 있는 댓글 '+rows.length+'개 · 전체를 가져오지 못했어요.':'댓글을 가져오지 못했어요. 다시 시도할 수 있어요.'):!rows.length?'가져올 수 있는 댓글이 없어요.':'댓글 '+rows.length+'개 · 답글 '+rows.reduce((n,x)=>n+(x.replies?.length||0),0)+'개'+(c.hasMore?' · 아직 가져오지 않은 댓글이 있어요.':'');
+ return panelCard('댓글 가져오기',panelText(status)+researchButton('collect-comments',busy?'가져오는 중…':c?'댓글 다시 가져오기':'댓글 가져오기',!m||busy)+panelText('답글은 인스타에서 미리 볼 수 있는 범위만 보여요.')+(rows.length?researchButton('copy-comments','댓글 복사'):''))
   +(Object.keys(counts).length?panelCard('댓글 분류',panelText(Object.entries(counts).map(([k,v])=>k+' '+v).join(' · '))):'')
   +rows.map(c=>panelCard('@'+c.username+(c.labels?.length?' · '+c.labels.join(' / '):''),panelText(c.text+(c.replies?.length?'\n\n'+c.replies.map(x=>'↳ @'+x.username+' '+x.text).join('\n'):'')))).join('');
 }
@@ -1115,6 +1182,11 @@ function injectCss(){if(document.getElementById('ri98-style'))return;const s=doc
 #ri98-sheet .ri98-slide-actions .primary{flex:0 1 auto;min-width:98px;font-size:14px}
 #ri98-sheet .ri98-pick-count{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#e1e1e6}
 #ri98-sheet .ri98-pick-count button{background:transparent;border:1px solid #82828c;color:#fff}
+#ri98-sheet .ri98-metric-evidence{margin-top:8px;font-size:13px;border:1px solid #555;border-radius:9px;padding:0 9px}
+#ri98-sheet .ri98-metric-evidence summary{min-height:44px;line-height:44px;cursor:pointer;color:#dedee4}
+#ri98-sheet .ri98-metric-evidence>div>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:8px 0;border-top:1px solid #555}
+#ri98-sheet .ri98-metric-evidence b{margin-left:auto;font-size:13px}
+#ri98-sheet .ri98-metric-evidence small{flex-basis:100%;color:#c4c4cc;overflow-wrap:anywhere}
 #ri98-sheet :focus-visible{outline:2px solid #b5c4ff;outline-offset:-2px}
 .ri98-save{width:32px;height:32px}
 @media(max-width:340px){#ri98-sheet .ri98-command button{font-size:12px;padding:0 6px}#ri98-sheet .ri98-tabs button{padding:0 6px}}

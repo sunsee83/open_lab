@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability','slideChoiceRows','sheetViewHtml'];
+const names=['normalizeItem','metricFromItem','metricDeep','persistMetric','deriveMetric','nativeMetrics','mergeNative','resolve','resolveCurrent','queueResolve','scanQuiet','currentRecord','parseCompactCount','renderResearchGrid','renderCardMetrics','destroy','savePhoto','saveVideo','saveCarousel','saveVideoSet','copyDiag','scheduleEnsure','ensureCards','onMutations','sameOriginJson','inspectMp4','imageType','addMenuButton','installLoader','parseResearchFile','normalizeResearchResult','analyzeResearch','classifyComment','normalizedComment','parseHref','captureCaption','collectComments','contentCompactHtml','carouselIndexes','setSlideSelection','clearSlideSelection','carouselPickHtml','saveSelectedCarousel','preparedHtml','rememberDownload','clearPreparedDownloads','saveBlob','folderRepairHtml','destination','repairFolder','researchMedia','activity','infoActivities','researchActivity','activitySet','activityClear','withSave','surfaceSignature','activityHtml','storageHtml','screenMediaUrl','reelScreenMedia','setMode','prepareCarouselArchive','retryBatch','retryBatchHtml','batchRecords','checkRetryModel','saveStatusAllowed','sheetAct','postMaterial','postMaterialText','commentMaterial','preparedCodes','preparedBytes','recordSave','historySummary','heldFilesHtml','folderIssueFor','reservePrepared','batchDestination','setMultiDownload','storageHtml','batchResultLabel','ocrPlan','matchingOcrRows','mergeOcrSlide','ocrFailedIndexes','carouselOcrCard','bundleFields','bundleTextEntries','bundleAvailability','slideChoiceRows','sheetViewHtml','accountBaseline','metricEvidenceHtml','metricValues','currentModel'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setMenu(m){menu=m},setCurrent(m){current=m},get current(){return current},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -463,4 +463,33 @@ test('shared slide renderer preserves action, order, selection and disabled stat
  assert.match(save,/data-a="pick-slide-1" aria-pressed="true"/);
  assert.match(ocr,/data-a="ocr-pick-4" aria-pressed="false"/);
  assert.match(h.a.slideChoiceRows(m.children,new Set(),true,'ocr-pick-'),/aria-pressed="false" disabled/);
+});
+
+test('reaction rate requires observations within ten minutes and marks native approximation',()=>{
+ const h=make(),now=h.context.Date.now();
+ h.a.persistMetric(h.a.metricFromItem(media(),'A','reel'));
+ assert.equal(h.a.deriveMetric(h.a.metricStore.A).er,1236.5);
+ h.advance(600001);
+ h.a.persistMetric({shortcode:'A',source:'api',apiAt:h.context.Date.now(),views:2000});
+ assert.equal(h.a.deriveMetric(h.a.metricStore.A).er,undefined);
+ const r={views:100,likes:10,comments:1,reposts:0,sources:Object.fromEntries(['views','likes','comments','reposts'].map(k=>[k,{source:k==='likes'?'native':'api',at:now}]))};
+ assert.equal(h.a.deriveMetric(r).erApprox,true);
+});
+test('baseline uses same media type and refreshes when observations change',()=>{
+ const h=make();
+ for(let i=0;i<5;i++)h.a.persistMetric({shortcode:'v'+i,username:'owner',type:'video',views:100,postedAtMs:1749000000000+i,source:'api'});
+ for(let i=0;i<6;i++)h.a.persistMetric({shortcode:'p'+i,username:'owner',type:'photo',views:10000,postedAtMs:1749000010000+i,source:'api'});
+ const r={shortcode:'A',username:'owner',type:'video',views:200};
+ assert.equal(h.a.deriveMetric(r).multiple,2);
+ assert.equal(h.a.accountBaseline(r).count,5);
+ h.a.persistMetric({shortcode:'v0',source:'api',views:1000});
+ h.a.persistMetric({shortcode:'v1',source:'api',views:1000});
+ h.a.persistMetric({shortcode:'v2',source:'api',views:1000});
+ assert.equal(h.a.deriveMetric(r).multiple,.2);
+});
+test('compact rendering does not show previous post type after route change',()=>{
+ const h=make();h.a.setCurrent({...slides(),code:'A'});
+ h.context.location.pathname='/p/B/';
+ assert.equal(h.a.currentModel(),null);
+ assert.doesNotMatch(h.a.contentCompactHtml(),/data-a="carousel-pick"/);
 });
