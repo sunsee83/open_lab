@@ -28,3 +28,24 @@ jobs:
         run: |
           node --check bookmarklets/instagram/current.js
           node --test tests/instagram-bookmarklet.test.cjs
+  mobile:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mobile-qa]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing mobile QA dependencies
+        run: npm install --no-save --package-lock=false playwright-core@1.65.2 @sparticuz/chromium@158.0.0
+      - name: Run existing mobile viewport fixtures
+        run: node tests/instagram-bookmarklet-mobile-qa.mjs
+      - name: Upload mobile QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-mobile-qa
+          path: /tmp/instagram-mobile-qa-*/*.png
+          if-no-files-found: ignore
+          retention-days: 7
