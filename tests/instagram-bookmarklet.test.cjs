@@ -8,7 +8,7 @@ const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
 const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','embeddedObjects','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart'];
-const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},setCommentLimit(n,sort='latest'){commentLimit=n;commentSort=sort},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
+const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},pin(target){locked=target},pinnedId,setCommentLimit(n,sort='latest'){commentLimit=n;commentSort=sort},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
  class Clock extends Date{static now(){return now}}
@@ -191,3 +191,5 @@ test('native labeled views and shares are recognized, unlike unlabeled or ambigu
  const noShares=h.a.nativeMetrics('A',{...root,querySelectorAll:q=>q==='header a[href]'?[]:[el('Share'),el('Repost 11')]});assert.equal(noShares.shares,undefined);assert.equal(noShares.reposts,11);
  const separate=h.a.metricFromItem({code:'A',reshare_count:20,share_count:3,repost_count:2},'A','reel');assert.equal(separate.shares,3);assert.equal(separate.reposts,2);
 });
+
+test('explicit grid selection remains bound to shortcode until route changes',()=>{const h=make();h.context.location.pathname='/explore/';const anchor={isConnected:true,href:'https://www.instagram.com/p/A/'};h.a.pin({id:{kind:'p',code:'A'},anchor,path:'/explore/'});anchor.href='https://www.instagram.com/p/B/';assert.equal(h.a.pinnedId().code,'A');anchor.isConnected=false;assert.equal(h.a.pinnedId().code,'A');h.context.location.pathname='/p/B/';assert.equal(h.a.pinnedId(),null)});
