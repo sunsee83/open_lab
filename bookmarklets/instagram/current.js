@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.4.0';
+const K='__RISAVE100',V='1.4.1';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -12,7 +12,7 @@ let saveMode=readStorage(MODEKEY)||'default',sheetView='content',detailTab='medi
 const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set();
 const inFlight=new Map(),failures=new Map(),controllers=new Set(),timers=new Set(),intervals=new Set(),jobs=new Set(),apiTasks=[];
 const CACHE_MS=600000,RETRY_MS=30000;
-let accountMetricIndex=null;const nativeReadAt=new Map();
+const nativeReadAt=new Map();
 let apiBlockedUntil=0;const preparedDownloads=new Map(),folderIssues=new Map();let dirWrites=Promise.resolve();
 let slideSelection=null,ocrSelection=null,screenAlbum=null,videoSelection=null;
 let textFormat=readStorage('riTextFormat')==='json'?'json':'txt';
@@ -277,116 +277,56 @@ function pump(){while(!destroyed&&!document.hidden&&(!sheet?.hidden||autoLookup)
 function currentModel(id=currentId()){return id?.code&&current?.code===id.code?current:null}
 
 // 게시물 통계
-function observedTime(value){if(value==null||value==='')return 0;const n=Number(value);const t=Number.isFinite(n)?(n<1e12?n*1000:n):Date.parse(value);return Number.isFinite(t)&&t>0?t:0}
-function nativeText(root){if(!root)return '';const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let text='',n;while((n=walker.nextNode()))if(!ownNode(n))text+=' '+n.textContent;return text}
-function cleanCount(text){const s=String(text||'').trim().replace(/,/g,'');const m=s.match(/^(\d+(?:\.\d+)?)\s*(억|만|천|[KkMm])?$/);if(!m)return undefined;const units={억:1e8,만:1e4,천:1e3,k:1e3,m:1e6};const n=Number(m[1])*(units[(m[2]||'').toLowerCase()]||1);return Number.isFinite(n)?Math.round(n):undefined}
-function snapshotValid(x){return x&&x.source==='api'&&Number.isFinite(x.t)&&Number.isFinite(x.v)&&x.v>=0}
-function writeMetrics(){writeStorage(DATAKEY,JSON.stringify(metricStore))}
-function scalarNum(x){if(x&&typeof x==='object')x=x.count??x.value;if(x==null||typeof x==='boolean'||typeof x==='object'||String(x).trim()==='')return undefined;const n=Number(x);return Number.isFinite(n)&&n>=0?n:undefined}
-function metricDeep(root,keys,code){
- const q=[[root,0]],seen=new Set(),branches=['metrics','statistics','insights','counts','clips_metadata','media','node'];
- while(q.length){const [v,d]=q.shift();if(!v||typeof v!=='object'||seen.has(v)||d>3||mediaIdentity(v)&&mediaIdentity(v)!==code)continue;seen.add(v);
-  for(const k of keys){const n=scalarNum(v[k]);if(n!==undefined)return n}
-  for(const k of branches)if(v[k]&&typeof v[k]==='object'&&!Array.isArray(v[k]))q.push([v[k],d+1]);
- }
+function observedTime(v){if(!v)return 0;const n=Number(v),t=Number.isFinite(n)?n*(n<1e12?1000:1):Date.parse(v);return Number.isFinite(t)&&t>0?t:0}
+function scalarNum(x){if(x&&typeof x==='object')x=x.count??x.value;return x==null||typeof x==='boolean'||typeof x==='object'||!String(x).trim()||!Number.isFinite(+x)||+x<0?undefined:+x}
+const countKeys=['views','likes','comments','reposts','shares'];
+const countAliases=['play_count ig_play_count video_play_count video_view_count view_count clips_play_count reel_view_count media_view_count views plays','like_count likes_count likes likeCount edge_media_preview_like edge_liked_by','comment_count comments_count comments commentCount edge_media_to_comment edge_media_to_parent_comment','repost_count reshare_count reposts_count reposts repostCount','share_count shares_count shareCount send_count'];
+function metricFromItem(item,code,kind){
+ const values={},now=Date.now();
+ for(const x of objectWalk(item,['metrics','statistics','insights','counts','clips_metadata','media','node'],3)){if(mediaIdentity(x)&&mediaIdentity(x)!==code)continue;countKeys.forEach((k,i)=>{if(values[k]===undefined)values[k]=countAliases[i].split(' ').map(n=>scalarNum(x[n])).find(n=>n!==undefined)})}
+ const t=observedTime(item.taken_at??item.taken_at_timestamp??item.date??item.created_at);
+ return {shortcode:code,username:usernameOf(item),type:mediaType(item),kind,postedAt:t?new Date(t).toISOString().slice(0,10):'',postedAtMs:t,apiAt:now,updatedAt:now,source:'api',...values}
 }
-function itemDate(item,code){const t=observedTime(item?.taken_at??item?.taken_at_timestamp??item?.date??item?.created_at??metricDeep(item,['taken_at','taken_at_timestamp','takenAt'],code));return t?new Date(t).toISOString().slice(0,10):''}
-function metricFromItem(item,code,kind){const now=Date.now();return {shortcode:code,username:usernameOf(item),type:mediaType(item),kind,postedAt:itemDate(item,code),postedAtMs:observedTime(item?.taken_at??item?.taken_at_timestamp??item?.date??item?.created_at),apiAt:now,updatedAt:now,source:'api',views:metricDeep(item,['play_count','ig_play_count','video_play_count','video_view_count','view_count','clips_play_count','reel_view_count','media_view_count','views','plays'],code),likes:metricDeep(item,['like_count','likes_count','likes','likeCount','edge_media_preview_like','edge_liked_by'],code),comments:metricDeep(item,['comment_count','comments_count','comments','commentCount','edge_media_to_comment','edge_media_to_parent_comment'],code),reposts:metricDeep(item,['repost_count','reshare_count','reposts_count','reposts','repostCount'],code),shares:metricDeep(item,['share_count','shares_count','shareCount','send_count'],code)}}
-function persistMetric(rec){
-  if(destroyed||!rec?.shortcode)return null;
-  const old=metricStore[rec.shortcode]||{shortcode:rec.shortcode},next=old.schema===2?{...old,sources:{...old.sources}}:{shortcode:rec.shortcode,schema:2,sources:{}};
-  for(const k of ['username','type','kind','postedAt','postedAtMs','updatedAt','apiAt','nativeAt'])if(rec[k]!==undefined&&rec[k]!==''&&rec[k]!=='unknown'&&rec[k]!==0)next[k]=rec[k];
-  for(const k of ['views','likes','comments','reposts','shares']){const n=scalarNum(rec[k]);if(n===undefined)continue;if(rec.source==='native'&&next[k]!==undefined&&next.sources[k]?.source!=='native')continue;next[k]=n;next.sources[k]={source:rec.source||'unknown',at:rec.apiAt||rec.nativeAt||Date.now()}}
-  next.history=(Array.isArray(old.history)?old.history:[]).filter(snapshotValid).filter(x=>Date.now()-x.t<=14*86400000);
-  if(rec.source==='api'&&scalarNum(rec.views)!==undefined){const now=Number(rec.apiAt)||Date.now(),last=next.history.at(-1);next.viewsAt=now;if(!last||now-last.t>=1800000||last.v!==rec.views)next.history.push({t:now,v:rec.views,source:'api'})}
-  next.history=next.history.slice(-700);metricStore[rec.shortcode]=next;
-  if(['username','type','views','postedAt','postedAtMs'].some(k=>old[k]!==next[k])||old.schema!==next.schema)accountMetricIndex=null;
-  writeMetrics();return next;
+const snapshotValid=x=>x?.source==='api'&&Number.isFinite(x.t)&&Number.isFinite(x.v)&&x.v>=0;
+function persistMetric(r){
+ if(destroyed||!r?.shortcode)return;const old=metricStore[r.shortcode]||{},x=old.schema===2?{...old,sources:{...old.sources}}:{shortcode:r.shortcode,schema:2,sources:{}};
+ for(const k of ['username','type','kind','postedAt','postedAtMs','updatedAt','apiAt','nativeAt'])if(r[k]&&r[k]!=='unknown')x[k]=r[k];
+ for(const k of countKeys){const n=scalarNum(r[k]);if(n!==undefined&&!(r.source==='native'&&x[k]!==undefined&&x.sources[k]?.source!=='native')){x[k]=n;x.sources[k]={source:r.source,at:r.apiAt||r.nativeAt||Date.now()}}}
+ x.history=(old.history||[]).filter(y=>snapshotValid(y)&&Date.now()-y.t<=14*86400000);
+ if(r.source==='api'&&scalarNum(r.views)!==undefined){const t=x.viewsAt=r.apiAt||Date.now(),last=x.history.at(-1);if(!last||t-last.t>=1800000||last.v!==r.views)x.history.push({t,v:r.views,source:'api'})}
+ x.history=x.history.slice(-700);metricStore[r.shortcode]=x;writeStorage(DATAKEY,JSON.stringify(metricStore));return x
 }
-function accountOwner(rec){const owner=String(rec?.username||'').toLowerCase();return owner==='unknown'?'':owner}
-function publicationTime(rec){return Number(rec?.postedAtMs)||Date.parse(rec?.postedAt)||0}
-function accountSamples(owner){
- if(!accountMetricIndex){
-  accountMetricIndex=new Map();
-  for(const rec of Object.values(metricStore)){
-   const key=accountOwner(rec);
-   if(rec?.schema!==2||!key||!(scalarNum(rec.views)>0)||!(publicationTime(rec)>0))continue;
-   if(!accountMetricIndex.has(key))accountMetricIndex.set(key,[]);
-   accountMetricIndex.get(key).push(rec);
-  }
-  for(const list of accountMetricIndex.values())list.sort((a,b)=>publicationTime(b)-publicationTime(a)||String(a.shortcode).localeCompare(String(b.shortcode)));
- }
- return accountMetricIndex.get(owner)||[];
+function deriveMetric(r){
+ if(!r)return {};let er,growth,multiple;const now=Date.now(),v=scalarNum(r.views),at=r.viewsAt||0,ks=countKeys.slice(0,4),obs=ks.map(k=>r.sources?.[k]),times=obs.map(x=>x?.at);
+ if(v>0&&ks.every(k=>scalarNum(r[k])!==undefined)&&obs.every(x=>x&&['api','native'].includes(x.source)&&x.at>0&&x.at<=now)&&Math.max(...times)-Math.min(...times)<=CACHE_MS)er=(+r.likes+ +r.comments+ +r.reposts)/v*100;
+ const age=x=>(at-x.t)/3600000,best=(r.history||[]).filter(x=>snapshotValid(x)&&x.v>0&&age(x)>=18&&age(x)<=32).sort((a,b)=>Math.abs(age(a)-24)-Math.abs(age(b)-24))[0];
+ if(best&&at<=now&&now-at<CACHE_MS&&v>=best.v)growth=(v-best.v)/best.v*100;
+ const posted=x=>Number(x.postedAtMs)||Date.parse(x.postedAt)||0,owner=x=>String(x.username||'').toLowerCase();
+ const peers=owner(r)&&owner(r)!=='unknown'&&v>0?Object.values(metricStore).filter(x=>x.schema===2&&owner(x)===owner(r)&&x.shortcode!==r.shortcode&&x.views>0&&posted(x)>0&&(!r.type||r.type==='unknown'||x.type===r.type)).sort((a,b)=>posted(b)-posted(a)).slice(0,20).map(x=>+x.views).sort((a,b)=>a-b):[];
+ const n=peers.length,median=n>=5?(peers[Math.floor((n-1)/2)]+peers[Math.floor(n/2)])/2:null;
+ if(median>0)multiple=v/median;
+ return {er,growth,multiple,erApprox:obs.some(x=>x?.source==='native'),baseline:{count:n,median,type:r.type},growthBaseline:growth===undefined?null:{views:best.v,at:best.t,hours:age(best)}}
 }
-function accountBaseline(rec){
- const owner=accountOwner(rec),type=rec?.type,views=scalarNum(rec?.views);
- if(!owner||!(views>0))return null;
- const peers=accountSamples(owner).filter(x=>x.shortcode!==rec.shortcode&&(!type||type==='unknown'||x.type===type)).slice(0,20);
- if(peers.length<5)return {count:peers.length,median:null,type:type||null};
- const values=peers.map(x=>Number(x.views)).sort((a,b)=>a-b),mid=Math.floor(values.length/2),median=values.length%2?values[mid]:(values[mid-1]+values[mid])/2;
- return {count:peers.length,median,type:type||null};
-}
-function metricObservation(rec,key){
- const x=rec?.sources?.[key],at=Number(x?.at||(key==='views'?rec?.viewsAt:0));
- return at>0&&at<=Date.now()&&['api','native'].includes(x?.source)?{at,source:x.source}:null;
-}
-function deriveMetric(rec){
- if(!rec)return {};const views=scalarNum(rec.views);let er,growth,multiple,erApprox=false;
- const at=Number(rec.viewsAt)||0,observations=['views','likes','comments','reposts'].map(k=>metricObservation(rec,k));
- if(views>0&&['likes','comments','reposts'].every(k=>scalarNum(rec[k])!==undefined)&&observations.every(Boolean)){
-  const times=observations.map(x=>x.at);
-  if(Math.max(...times)-Math.min(...times)<=CACHE_MS){er=(Number(rec.likes)+Number(rec.comments)+Number(rec.reposts))/views*100;erApprox=observations.some(x=>x.source==='native')}
- }
- let best=null,delta=Infinity;
- if(at>0&&at<=Date.now()&&Date.now()-at<CACHE_MS)for(const x of rec.history||[]){
-  if(!snapshotValid(x)||x.v<=0)continue;
-  const age=at-x.t;if(age<18*3600000||age>32*3600000)continue;
-  const d=Math.abs(age-24*3600000);if(d<delta){delta=d;best=x}
- }
- if(best&&views>=best.v)growth=(views-best.v)/best.v*100;
- const baseline=accountBaseline(rec);
- if(baseline?.median>0)multiple=views/baseline.median;
- return {er,growth,multiple,erApprox,baseline,growthBaseline:growth===undefined?null:{views:best.v,at:best.t,hours:(at-best.t)/3600000}};
-}
-function fmtCount(v){if(v===undefined||v===null||v==='')return'';const n=Number(v);if(!Number.isFinite(n)||n<0)return'';if(n>=1e8)return`${(n/1e8).toFixed(n>=1e9?0:1).replace(/\.0$/,'')}억`;if(n>=1e4)return`${(n/1e4).toFixed(n>=1e5?0:1).replace(/\.0$/,'')}만`;if(n>=1e3)return`${(n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')}K`;return String(Math.round(n))}
-function fmtPct(v,sign=false){if(v===undefined||!Number.isFinite(Number(v)))return'';const n=Number(v),s=(sign&&n>0)?'+':'';return`${s}${(Math.abs(n)>=10?n.toFixed(1):n.toFixed(2)).replace(/0+$/,'').replace(/\.$/,'')}%`}
-function fmtMul(v){return v!==undefined&&Number.isFinite(Number(v))&&Number(v)>0?`×${Number(v).toFixed(Number(v)>=10?1:2).replace(/0+$/,'').replace(/\.$/,'')}`:''}
-function shortDate(v){return /^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(5,10).replace('-','/'):''}
-function elementLabels(el){return [...new Set([el.getAttribute('aria-label'),el.getAttribute('title'),...Array.from(el.querySelectorAll('svg'),x=>[x.getAttribute('aria-label'),x.querySelector('title')?.textContent]).flat()].filter(Boolean).map(x=>String(x).trim()))]}
-function metricLabel(el){return elementLabels(el).join(' ')}
-function actionCount(button){
- const nums=new Set(),add=t=>{const n=cleanCount(t);if(n!==undefined)nums.add(n)};
- add(nativeText(button));
- const label=metricLabel(button);for(const x of label.matchAll(/(?:^|\s)([\d,.]+\s*(?:억|만|천|[KkMm])?)(?=\s|$)/g))add(x[1]);
- let el=button;
- for(let depth=0;el&&depth<3;depth++,el=el.parentElement){
-  const parent=el.parentElement;if(!parent)break;
-  const controls=[...parent.querySelectorAll('button,[role="button"]')].filter(b=>!ownNode(b)&&metricLabel(b));
-  if(controls.some(b=>b!==button&&!button.contains(b)&&!b.contains(button))){const next=el.nextElementSibling;if(!nums.size&&next&&!ownNode(next)&&!next.matches('button,[role="button"]')&&!next.querySelector('button,[role="button"],svg'))add(nativeText(next));break}
-  add(nativeText(parent));for(const sibling of [el.nextElementSibling,el.previousElementSibling])if(sibling&&!ownNode(sibling)&&!sibling.matches('button,[role="button"]')&&!sibling.querySelector('button,[role="button"],svg'))add(nativeText(sibling));
-  if(nums.size)break;
- }
- return nums.size===1?[...nums][0]:undefined
-}
-function buttonMetric(root,terms){if(!root)return undefined;const nums=new Set();for(const b of root.querySelectorAll('button,[role="button"]')){if(ownNode(b)||!terms.test(metricLabel(b)))continue;const n=actionCount(b);if(n!==undefined)nums.add(n)}return nums.size===1?[...nums][0]:undefined}
+const fmtCount=v=>{const n=scalarNum(v);if(n===undefined)return '';for(const [d,u] of [[1e8,'억'],[1e4,'만'],[1e3,'K']])if(n>=d)return +(n/d).toFixed(n>=10*d?0:1)+u;return String(Math.round(n))};
+const pct=(v,plus=false)=>Number.isFinite(v)?(plus&&v>0?'+':'')+ +v.toFixed(Math.abs(v)>=10?1:2)+'%':'';
+function elementLabels(e){return [e.getAttribute('aria-label'),e.getAttribute('title'),...[...e.querySelectorAll('svg')].flatMap(x=>[x.getAttribute('aria-label'),x.querySelector('title')?.textContent])].filter(Boolean).map(x=>x.trim())}
+function cleanCount(t){const m=String(t||'').replace(/,/g,'').trim().match(/^(\d+(?:\.\d+)?)\s*(억|만|천|[kKmM])?$/);return m?Math.round(+m[1]*({억:1e8,만:1e4,천:1e3,k:1e3,m:1e6}[m[2]?.toLowerCase()]||1)):undefined}
 function nativeMetrics(root){
- if(!root)return {};const out={};
- for(const [key,terms] of [['likes',/(?:^|\s)(?:likes?|unlike|좋아요)(?:\s|$)/i],['comments',/(?:^|\s)(?:comments?|댓글)(?:\s|$)/i],['reposts',/(?:^|\s)(?:reposts?|재게시)(?:\s|$)/i],['shares',/(?:^|\s)(?:shares?|send|공유|보내기)(?:\s|$)/i]])out[key]=buttonMetric(root,terms);
- const t=Date.parse(root.querySelector('time[datetime]')?.getAttribute('datetime')||'');if(Number.isFinite(t)){out.postedAt=new Date(t).toISOString().slice(0,10);out.postedAtMs=t}
- return out;
+ const result={},buttons=[...root.querySelectorAll('button,[role="button"]')].filter(x=>!ownNode(x)),label=b=>elementLabels(b).join(' ');
+ const terms=[/likes?|unlike|좋아요/i,/comments?|댓글/i,/reposts?|재게시/i,/shares?|send|공유|보내기/i];
+ terms.forEach((re,i)=>{const nums=new Set();for(const b of buttons.filter(x=>re.test(label(x)))){
+ const a=new Set(),add=t=>{const n=cleanCount(t);if(n!==undefined)a.add(n)};add(b.textContent);for(const x of label(b).matchAll(/(?:^|\s)([\d,.]+\s*(?:억|만|천|[kKmM])?)(?=\s|$)/g))add(x[1]);
+ for(let x=b,j=0;!a.size&&x.parentElement&&j<3;x=x.parentElement,j++){const par=x.parentElement,sib=x.nextElementSibling;if(sib&&!sib.matches('button,[role="button"]')&&!sib.querySelector('button,[role="button"],svg'))add(sib.textContent);if(buttons.some(z=>z!==b&&!b.contains(z)&&!z.contains(b)&&par.contains(z)&&label(z)))break;add(par.textContent)}
+ if(a.size===1)nums.add([...a][0])}if(nums.size===1)result[countKeys[i+1]]=[...nums][0]});
+ const t=Date.parse(root.querySelector('time[datetime]')?.getAttribute('datetime'));if(Number.isFinite(t))Object.assign(result,{postedAt:new Date(t).toISOString().slice(0,10),postedAtMs:t});return result
 }
 function mergeNative(code,root,force=false){
- if(destroyed||!code||!root||ownNode(root))return;
- const now=Date.now(),old=metricStore[code]||{};
- if(!force&&now-(nativeReadAt.get(code)||0)<3000)return;
- nativeReadAt.delete(code);nativeReadAt.set(code,now);while(nativeReadAt.size>300)nativeReadAt.delete(nativeReadAt.keys().next().value);
- const n=nativeMetrics(root),patch={shortcode:code,nativeAt:now,source:'native'};
- for(const k of ['likes','comments','reposts','shares'])if(n[k]!==undefined&&(old[k]===undefined||old.sources?.[k]?.source==='native')&&old[k]!==n[k])patch[k]=n[k];
- if(n.postedAt&&!old.postedAt){patch.postedAt=n.postedAt;patch.postedAtMs=n.postedAtMs}
- if(Object.keys(patch).length>3)persistMetric(patch);
+ if(destroyed||!code||!root||ownNode(root))return;const now=Date.now(),old=metricStore[code]||{};if(!force&&now-(nativeReadAt.get(code)||0)<3000)return;
+ nativeReadAt.set(code,now);if(nativeReadAt.size>300)nativeReadAt.delete(nativeReadAt.keys().next().value);
+ const n=nativeMetrics(root);if(Object.keys(n).some(k=>n[k]!==old[k]&&(!old.sources?.[k]||old.sources[k].source==='native')))persistMetric({shortcode:code,nativeAt:now,source:'native',...n})
 }
-function metricValues(rec){if(rec?.schema!==2)rec=null;const d=deriveMetric(rec||{});return{views:fmtCount(rec?.views),likes:fmtCount(rec?.likes),comments:fmtCount(rec?.comments),reposts:fmtCount(rec?.reposts),shares:fmtCount(rec?.shares),er:d.erApprox?'≈'+fmtPct(d.er):fmtPct(d.er),growth:fmtPct(d.growth,true),multiple:fmtMul(d.multiple),date:shortDate(rec?.postedAt)}}
-function currentRecord(){const id=currentId()?.code;return id?metricStore[id]||null:null}
+function metricValues(r){if(r?.schema!==2)r={};const d=deriveMetric(r);return {...Object.fromEntries(countKeys.map(k=>[k,fmtCount(r[k])])),er:Number.isFinite(d.er)?(d.erApprox?'≈':'')+pct(d.er):'',growth:pct(d.growth,true),multiple:d.multiple>0?'×'+ +d.multiple.toFixed(2):'',date:r.postedAt?.slice(5,10).replace('-','/')||''}}
+function currentRecord(){return metricStore[currentId()?.code]||null}
 
 // 본문·댓글·OCR·음성
 function captureCaption(m){
