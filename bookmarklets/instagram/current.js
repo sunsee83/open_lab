@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.7.0';
+const K='__RISAVE100',V='1.7.1';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
 let sheet,uiHost,launcher,toast,obs,reelMetrics,dirHandle=null,locked=null;
@@ -241,7 +241,7 @@ function mediaFile(m,k){
  return {name:stem+'.'+suffix,label:({video:'영상',audio:'오디오',image:cover?'대표 이미지':'첫 장면',photo:'사진'})[k],async get(){
  if(k==='audio'){const {blob}=await fetchMedia(dashAudio(dash(m.item))),t=await inspectMp4(blob);if(!t.audio||t.video)throw Error('분리 오디오 없음');return {blob}}
  if(k==='image'&&!cover)return {blob:await firstFrame(videoUrl(m.item)),note:'첫 장면'};
- const {blob,suffix,audio}=await verifiedMedia(m,k==='video',!!cover);return {blob,name:stem+'.'+suffix,note:k==='video'?(audio?'오디오 포함':'오디오 트랙 없음'):cover?'대표 이미지':''}
+ const {blob,suffix,audio}=await verifiedMedia(m,k==='video',!!cover);return {blob,name:stem+'.'+suffix,partial:k==='video'&&!audio,note:k==='video'?(audio?'오디오 포함':'오디오 트랙 없음'):cover?'대표 이미지':''}
  }}
 }
 function saveKind(k,m,d){m=m||capturedModel();return saveOne(m,d,k,mediaFile(m,k))}
@@ -251,11 +251,11 @@ function carouselMedia(m,i){return verifiedMedia(m,isVideo(m.children?.[i]||chil
 async function saveCarousel(m,selection=null,onSaved,retry=null,chosen=null){
  m=m||capturedModel();const children=m.children||childItems(m.item);if(children.length<expectedSlides(m))throw Error('전체 목록 미확인');
  const keys=carouselIndexes(children.length,selection),stem=i=>base(m)+'_'+String(i+1).padStart(2,'0'),first=children[keys[0]],single=keys.length===1&&retry?.transport!=='archive';
- return saveBatch(m,'carousel',keys,chosen||destination(stem(keys[0])+'.'+(isVideo(first)?'mp4':ext('',imageUrl(first))),!single),retry,e=>({async get(){if(selection!=null&&currentId()?.code!==m.code)throw abortError();const x=await carouselMedia(m,e.key);if(selection!=null&&currentId()?.code!==m.code)throw abortError();return {blob:x.blob,name:stem(e.key)+'.'+x.suffix}}}),onSaved,keys.length<children.length)
+ return saveBatch(m,'carousel',keys,chosen||destination(stem(keys[0])+'.'+(isVideo(first)?'mp4':ext('',imageUrl(first))),!single),retry,e=>({async get(){if(selection!=null&&currentId()?.code!==m.code)throw abortError();const x=await carouselMedia(m,e.key);if(selection!=null&&currentId()?.code!==m.code)throw abortError();return {blob:x.blob,name:stem(e.key)+'.'+x.suffix,partial:isVideo(children[e.key])&&!x.audio}}}),onSaved,keys.length<children.length)
 }
 function saveSelectedVideo(){const m=capturedModel(),keys=[...videoChoices(m).selected];return keys.length===1?saveKind(keys[0],m):saveVideoSet(m,null,keys)}
 async function saveVideoSet(m,retry=null,keys=['video','audio','image'],chosen=null){m=m||capturedModel();if(!keys.length||keys.some(k=>!['video','audio','image'].includes(k)))throw Error('파일 선택 오류');return saveBatch(m,'all3',keys,chosen||destination(mediaFile(m,keys[0]).name,keys.length>1||!!retry),retry,e=>mediaFile(m,e.key),null,keys.length<3)}
-async function saveVisible(){const v=visibleMedia();if(!v)throw Error('현재 파일 주소 없음');const slot=routeId()?.code===v.code?carouselUrlSlot():null,stem='IG_'+safe(v.code)+'_screen_'+(slot||zipCrc32(new TextEncoder().encode(v.url.split('?')[0])).toString(16));return saveOne(v,null,'visible',{name:stem+'.'+(v.video?'mp4':ext('',v.url)),label:v.video?'영상':'사진',async get(){const {blob,suffix}=await verifiedMedia(visibleModel(v),v.video);return {blob,name:stem+'.'+suffix,note:'원본 품질 미확인'}}})}
+async function saveVisible(){const v=visibleMedia();if(!v)throw Error('현재 파일 주소 없음');const slot=routeId()?.code===v.code?carouselUrlSlot():null,stem='IG_'+safe(v.code)+'_screen_'+(slot||zipCrc32(new TextEncoder().encode(v.url.split('?')[0])).toString(16));return saveOne(v,null,'visible',{name:stem+'.'+(v.video?'mp4':ext('',v.url)),label:v.video?'영상':'사진',async get(){const {blob,suffix,audio}=await verifiedMedia(visibleModel(v),v.video);return {blob,name:stem+'.'+suffix,partial:v.video&&!audio,note:'원본 품질 미확인'+(v.video&&!audio?' · 오디오 트랙 없음':'')}}})}
 function openMediaUrl(url){if(!/^https:\/\//i.test(url||''))throw Error('파일 주소 없음');const a=document.createElement('a');Object.assign(a,{href:url,target:'_blank',rel:'noopener noreferrer'});a.click()}
 function openVisible(){openMediaUrl(visibleMedia()?.url)}
 function openOriginal(){const m=capturedModel();openMediaUrl(m.type==='video'?videoUrl(m.item):imageUrl(m.item))}
@@ -304,7 +304,7 @@ async function saveBlob(blob,name,d,code=''){
   const ext=n=>n.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg');if(d.kind==='file'&&f.name&&ext(f.name)!==ext(name))throw Error('파일 확장자 불일치');
   saveLive();w=await f.createWritable();saveLive();await w.write(blob);saveLive();await w.close();recordSave(code,name,'written',blob.size,d.kind);
   const x=batchRecords.get(code)?.items.find(x=>x.name===name);if(x)x.state='done';if(preparedDownloads.get(name)?.folderRetry)removePrepared(name);if(!preparedFiles(code,true).length)folderIssues.delete(code)
- }catch(e){if(w)try{await w.abort()}catch{}if(e.name!=='AbortError'&&d.kind==='folder'&&code){folderIssues.set(code,true);cacheFile(blob,name,code,true)}throw e}
+ }catch(e){if(w)try{await w.abort()}catch{}if(e.name!=='AbortError'&&code){const folder=d.kind==='folder';if(folder)folderIssues.set(code,true);if(!cacheFile(blob,name,code,folder,!folder))throw Error((e.message||String(e))+' · 임시 공간 부족')}throw e}
 }
 function zipCrc32(bytes){let c=-1;for(const b of bytes)c=(c>>>8)^zipCrcTable[(c^b)&255];return (c^-1)>>>0}
 async function makeStoredZip(files){
@@ -321,7 +321,7 @@ async function withSave(fn,code=currentId()?.code){if(saveScope||commentJob)retu
 function cancelSave(){if(saveScope){saveScope.cancelled=true;for(const c of saveScope.requests)c.abort();activitySet(activity.kind,'running','취소 중')}}
 async function saveTask(kind,label,fn){activitySet(kind,'running',label+' 저장 중');try{return await fn()}catch(e){if(e.name==='AbortError')activitySet(kind,'partial','작업 취소','이미 확보한 파일은 유지됩니다.');else activitySet(kind,'error',label+' 저장 실패',e.message||String(e));throw e}}
 const resultLabel=d=>d.kind==='archive'?'다운로드 준비 완료':d.kind==='default'?'다운로드 요청':'저장 완료';
-async function writeEntry(m,file,d,entry={}){saveLive();if(saveScope&&m.code!==saveScope.code)throw abortError();const {blob,name=file.name,note,partial}=await file.get(d);entry.name=name;saveLive();await saveBlob(blob,name,d,m.code);entry.state='done';return {name,note,partial}}
+async function writeEntry(m,file,d,entry={}){saveLive();if(saveScope&&m.code!==saveScope.code)throw abortError();const {blob,name=file.name,note,partial}=await file.get(d);entry.name=name;saveLive();await saveBlob(blob,name,d,m.code);entry.state='done';entry.partial=!!partial;return {name,note,partial}}
 async function saveOne(m,d,kind,file){return saveTask(kind,file.label,async()=>{const dest=await(d||destination(file.name)),x=await writeEntry(m,file,dest);activitySet(kind,x.partial?'partial':'success',(x.partial?'일부 ':'')+file.label+' '+resultLabel(dest),x.note);return x.name})}
 function cachedEntry(r,e){const f=preparedDownloads.get(e.name);return f?.code===r.code?f:null}
 function pendingBatchItems(r){return r.items.filter(e=>!cachedEntry(r,e)?.folderRetry&&(e.state!=='done'||r.transport==='archive'&&!cachedEntry(r,e)))}
@@ -338,17 +338,17 @@ async function saveBatch(m,kind,keys,chosen,retry,makeFile,onSaved,selected=fals
  for(const e of pending)try{
  activitySet(kind,'running',count()+'/'+total+'개 처리');await writeEntry(m,makeFile(e),d,e);delete e.error;onSaved?.(e.key)
  }catch(x){if(x.name==='AbortError')throw x;e.state='failed';e.error=x.message||String(x);errors.push(x)}
- const done=count(),failed=total-done;
+ const done=count(),failed=total-done,silent=r.items.filter(x=>x.state==='done'&&x.partial).length;
  if(d.kind==='archive'&&!failed){
  const files=r.items.map(x=>({name:x.name,blob:cachedEntry(r,x)?.blob}));
  if(!files.every(x=>x.blob)||files.reduce((n,x)=>n+x.blob.size+1024,0)>72*1024*1024){activitySet(kind,'partial','ZIP 생성 불가','확보한 개별 파일을 다운로드하세요.');return kind==='carousel'?{done,failed,archive:false}:r.items.filter(x=>x.state==='done').map(x=>x.name)}
  const zip=await makeStoredZip(files);saveLive();download(zip,base(m)+(r.selected?'_선택.zip':'_전체.zip'),m.code,files.map(x=>x.name));r.transport='zip-requested'
  }
  if(failed)activitySet(kind,done?'partial':'error',done+'/'+total+'개 '+(d.kind==='archive'?'준비':'처리')+' · '+failed+'개 미완료',errors[0]?.message||'재시도 또는 임시 파일을 확인하세요.');
- else activitySet(kind,'success',total+'개 '+(r.transport==='zip-requested'?'ZIP 다운로드 요청':resultLabel(d)));
+ else activitySet(kind,silent?'partial':'success',total+'개 '+(r.transport==='zip-requested'?'ZIP 다운로드 요청':resultLabel(d)),silent?'오디오 없는 영상 '+silent+'개':'');
  return kind==='carousel'?{done,failed}:r.items.filter(x=>x.state==='done').map(x=>x.name)
 })}
-async function repairFolder(code=currentId()?.code){const h=await chooseDir();return saveTask('folder-repair','폴더',async()=>{for(const [n,x] of preparedFiles(code,true))if(preparedDownloads.get(n)===x)await saveBlob(x.blob,n,{kind:'folder',handle:h},code);folderIssues.delete(code);activitySet('folder-repair','success','폴더 연결 완료')})}
+async function repairFolder(code=currentId()?.code){const h=await chooseDir();return saveTask('folder-repair','폴더',async()=>{let count=0;for(const [n,x] of preparedFiles(code,true))if(preparedDownloads.get(n)===x){await saveBlob(x.blob,n,{kind:'folder',handle:h},code);count++}folderIssues.delete(code);activitySet('folder-repair',count?'success':'partial',count?count+'개 파일 저장 완료':'폴더 연결 완료 · 복구할 임시 파일 없음')})}
 
 // 자료 복사 및 출력
 const metricKeys=[...countKeys,'postedAt'];
@@ -470,7 +470,7 @@ function drawSheet(){
  try{
  const v=sheetView,m=pickerModel(),pick=v==='media-pick',key=[currentId()?.code,v,resultKey].join(':'),same=sheet.dataset.key===key,main=sheet.querySelector('main'),top=same?main?.scrollTop||0:0,left=same?main?.querySelector('.strip')?.scrollLeft||0:0,opened=same?[...main?.querySelectorAll('details[open]')||[]].map(e=>e.dataset.key):[];let body,foot;
  if(v==='media')[body,foot]=media();else if(v==='content')[body,foot]=textPanel();else if(v==='summary')[body,foot]=info();else if(v==='global')[body,foot]=settings();else if(pick&&fullCarousel(m)){const state=slideSelection;if(state?.code===m.code&&state.signature===m.children.map(slideFingerprint).join('|'))[body,foot]=album(m);else body=p('사진 목록 변경 · 다시 선택하세요.')}
- const header=box('header',tabs.map(([k,t])=>btn(t,()=>navigateSheet(k),false,k===v||pick&&k==='media')),btn('⚙',()=>navigateSheet(v==='global'?lastTab:'global'),false,v==='global'),btn('⌄',closeSheet));
+ const header=box('header',tabs.map(([k,t])=>btn(t,()=>navigateSheet(k),false,k===v||pick&&k==='media')),btn('⚙',()=>navigateSheet(v==='global'?lastTab:'global'),false,v==='global'),btn('⌄',closeSheet,!!saveScope));
  const running=commentActivity?.code===currentId()?.code&&commentActivity?.state==='running',state=(running?commentActivity:null)||(v==='media'||v==='media-pick'||saveScope||['material','bundle'].includes(activity.kind)?activity:null),message=sheet.dataset.message,cancel=saveScope&&!saveScope.cancelled?cancelSave:running&&commentJob?cancelComment:null,notice=message||[state?.message,state?.detail].filter(Boolean).join(' · ');
  sheet.replaceChildren(...[header,h('main',body),notice||cancel?box('notice',h('span',notice),cancel?btn('취소',cancel):null):null,foot?h('footer',foot):null].filter(Boolean));
  sheet.dataset.key=key;for(const e of sheet.querySelectorAll('details'))if(opened.includes(e.dataset.key))e.open=true;sheet.querySelector('main').scrollTop=top;const strip=sheet.querySelector('.strip');if(strip)strip.scrollLeft=left
@@ -479,7 +479,7 @@ function drawSheet(){
 
 function navigateSheet(v){resultKey='';if(tabs.some(([k])=>k===v))lastTab=v;sheetView=v;renderSheet()}
 function openSheet(target=null){if(saveScope||commentJob)return;resetChoice();locked=null;const id=target?.id||targetId();locked=id?(target||{id,path:routeSignature()}):null;sheetView=lastTab='media';sheet.hidden=false;delete sheet.dataset.message;launcher.hidden=reelMetrics.hidden=toast.hidden=true;screenSnapshot(id,true);syncSurface(true)}
-function closeSheet(){if(commentJob)commentJob.cancelled=true;locked=null;resetChoice();sheet.hidden=true;delete sheet.dataset.message;launcher.hidden=false;if(!autoLookup)queue.length=0;scheduleEnsure()}
+function closeSheet(){if(saveScope)return;if(commentJob)commentJob.cancelled=true;locked=null;resetChoice();sheet.hidden=true;delete sheet.dataset.message;launcher.hidden=false;if(!autoLookup)queue.length=0;scheduleEnsure()}
 function syncSurface(opening=false){
  const id=currentId(),sig=surfaceSignature(id);
  if(sig!==routeTick){routeTick=sig;surfaceGeneration++;resetChoice();commentActivity=null;if(commentJob&&commentJob.code!==id?.code)commentJob.cancelled=true;activity.kind=activity.message=activity.detail='';activity.state='idle';if(sheetView==='media-pick')sheetView=lastTab='media';opening=true}
