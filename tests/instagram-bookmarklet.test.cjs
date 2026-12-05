@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart'];
+const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','embeddedObjects','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},setCommentLimit(n,sort='latest'){commentLimit=n;commentSort=sort},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -40,7 +40,7 @@ test('GraphQL aggregate count keys and real zero are supported',()=>{const h=mak
 test('exact API value survives rounded native fallback',()=>{const h=make();h.a.persistMetric(h.a.metricFromItem(media(),'A','reel'));h.a.mergeNative('A',nativeRoot('좋아요 1.2만'));assert.equal(h.a.metricStore.A.likes,12345)});
 test('24h uses verified actual observations',()=>{const h=make();h.a.persistMetric(h.a.metricFromItem(media(),'A','reel'));h.advance(24*3600000);h.a.persistMetric(h.a.metricFromItem(media('A',{play_count:1500}),'A','reel'));assert.equal(h.a.deriveMetric(h.a.metricStore.A).growth,50)});
 test('legacy history is excluded',()=>{const h=make();const now=h.context.Date.now();assert.equal(h.a.deriveMetric({views:1500,viewsAt:now,history:[{t:now-86400000,v:1000}]}).growth,undefined)});
-test('account baseline uses publication date, not fetch order',()=>{const h=make();for(let i=0;i<20;i++)h.a.metricStore['n'+i]={shortcode:'n'+i,schema:2,username:'owner',views:100,postedAtMs:1749000000000+i,apiAt:1};for(let i=0;i<20;i++)h.a.metricStore['o'+i]={shortcode:'o'+i,schema:2,username:'owner',views:1000,postedAtMs:1700000000000+i,apiAt:999999};assert.equal(h.a.deriveMetric({shortcode:'A',username:'owner',views:200}).multiple,2)});
+test('account baseline uses publication date, not fetch order',()=>{const h=make();for(let i=0;i<20;i++)h.a.metricStore['n'+i]={shortcode:'n'+i,schema:2,type:'video',username:'owner',views:100,postedAtMs:1749000000000+i,apiAt:1};for(let i=0;i<20;i++)h.a.metricStore['o'+i]={shortcode:'o'+i,schema:2,type:'video',username:'owner',views:1000,postedAtMs:1700000000000+i,apiAt:999999};assert.equal(h.a.deriveMetric({shortcode:'A',username:'owner',type:'video',postedAtMs:1750000000000,views:200}).multiple,2)});
 test('valid video requires audio and video tracks',async()=>{const h=make();const result=await h.a.inspectMp4(mp4());assert.equal(result.video,true);assert.equal(result.audio,true);assert.equal((await h.a.inspectMp4(mp4(['vide']))).audio,false)});
 test('HTML and truncated MP4 are rejected',async()=>{const h=make();await assert.rejects(h.a.inspectMp4(new Blob(['<html>login error</html>'])));await assert.rejects(h.a.inspectMp4(new Blob([Buffer.from([0,0,0,100,109,111,111,118])])))});
 test('photo picker is requested before media fetch',async()=>{const order=[];const h=make(async()=>{order.push('fetch');throw Error('expected fixture failure')},{riSaveMode:'prompt'});h.context.showSaveFilePicker=async()=>{order.push('picker');return {name:'IG_A.jpg'}};await assert.rejects(h.a.savePhoto({code:'A',item:{display_url:'https://media.example/photo.jpg'}}));assert.deepEqual(order,['picker','fetch'])});
@@ -167,15 +167,21 @@ test('top liked comments are ranked across all returned pages, not the first pag
 test('embedded reel identity requires one exact playing CDN URL',()=>{
  const h=make(),u='https://scontent.qa.cdninstagram.com/reel.mp4',item=code=>({code,media_type:2,video_versions:[{url:u}]});
  const script={textContent:JSON.stringify({items:[item('AAAAA')]})};h.context.document.querySelectorAll=()=>[script];
- assert.equal(h.a.embeddedReelId({currentSrc:u}).code,'AAAAA');assert.equal(h.a.embeddedReelId({currentSrc:u+'?other=1'}),null);
- script.textContent=JSON.stringify({items:[item('AAAAA'),item('BBBBB')]});assert.equal(h.a.embeddedReelId({currentSrc:u}),null);
+ h.a.embeddedObjects();assert.equal(h.a.embeddedReelId({currentSrc:u}).code,'AAAAA');assert.equal(h.a.embeddedReelId({currentSrc:u+'?other=1'}),null);
+ h.context.document.querySelectorAll=()=>[{textContent:JSON.stringify({items:[item('AAAAA'),item('BBBBB')]})}];h.a.embeddedObjects();assert.equal(h.a.embeddedReelId({currentSrc:u}),null);
 });
 
 test('views and shares are read independently from original metadata and retain exact field sources',async()=>{
  const h=make(async()=>{const n=h.calls();return json(n===1?{data:{items:[media('A')]}}:{data:{items:[{code:'A',metrics:{shareCount:72},video_metrics:{viewCount:2300}},{code:'B',share_count:999999}]}})});
  await h.a.resolve('A','reel',true,true);const r=h.a.metricStore.A;
- assert.equal(r.views,2300);assert.equal(r.shares,72);assert.equal(r.reposts,0);assert.equal(r.sources.shares.field,'metrics.shareCount');assert.equal(h.a.metricStore.B,undefined);
+ assert.equal(r.views,2300);assert.equal(r.plays,1000);assert.equal(r.shares,72);assert.equal(r.reposts,0);assert.equal(r.sources.shares.field,'metrics.shareCount');assert.equal(h.a.metricStore.B,undefined);
  const q=make(async()=>json({items:[{code:'A',view_count:123,share_count:0}]}));await q.a.resolve('A','reel',true,true);assert.equal(q.a.metricStore.A.views,123);assert.equal(q.a.metricStore.A.shares,0);assert.equal(q.a.cache.has('A'),false);
+});
+test('legacy exposure records retain their source, with mixed history excluded from comparisons',()=>{
+ const seed={A:{schema:2,views:90,shares:5,sources:{views:{field:'play_count'},shares:{field:'send_count'}},history:[{t:1749913600000,v:20,source:'page'}]}};
+ const h=make(undefined,{riMetricsV1:JSON.stringify(seed)}),r=h.a.metricStore.A;
+ assert.equal(r.plays,90);assert.equal(r.views,undefined);assert.equal(r.shares,undefined);
+ assert.equal(r.legacyShares.value,5);assert.equal(r.history.length,1);assert.equal(h.a.deriveMetric(r).growth,undefined);
 });
 test('native labeled views and shares are recognized, unlike unlabeled or ambiguous counts',()=>{
  const h=make(),el=(label,text='',testid='')=>({getAttribute:k=>k==='aria-label'?label:k==='data-testid'?testid:null,querySelectorAll:()=>[],textContent:text});
