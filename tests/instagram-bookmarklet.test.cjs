@@ -7,8 +7,8 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry'];
-const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
+const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','nativeMetrics','gridAnchors'];
+const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},setCommentLimit(n){commentLimit=n},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
  class Clock extends Date{static now(){return now}}
@@ -130,4 +130,24 @@ test('feed target prefers its own timestamp over a related post link',()=>{
  assert.equal(h.a.feedPostId(article,{}).code,'A');
  assert.equal(h.a.feedPostId({querySelectorAll:()=>[link('A'),b]},{}),null);
  assert.equal(h.a.feedPostId({querySelectorAll:()=>[link('A'),b]},{closest:()=>b}).code,'B');
+});
+
+test('Korean TXT starts with UTF-8 BOM and JSON remains standards-compliant',async()=>{
+ const h=make(),raw='한글 본문 🧡\n댓글 원문',txt=h.a.bundleText('자료.txt',raw).blob,bytes=Buffer.from(await txt.arrayBuffer());
+ assert.deepEqual([...bytes.subarray(0,3)],[239,187,191]);assert.equal(bytes.subarray(3).toString('utf8'),raw);
+ const jsonBytes=Buffer.from(await h.a.bundleText('자료.json',{raw},true).blob.arrayBuffer());assert.equal(JSON.parse(jsonBytes.toString('utf8')).raw,raw);
+});
+test('all comments follows the existing cursor beyond 500, without fake completion',async()=>{
+ let page=0;const h=make(async()=>{const index=page++;return json({comments:Array.from({length:50},(_,i)=>({pk:String(index*50+i+1),text:'댓글 '+(index*50+i+1)})),has_more_comments:index<11,next_min_id:index<11?String(index+1):''})});
+ h.a.setCurrent({code:'A',item:{pk:'11'}});h.a.setCommentLimit(0);await h.a.collectComments();
+ assert.equal(page,12);assert.equal(h.a.researchStore.A.comments.rows.length,600);assert.equal(h.a.researchStore.A.comments.hasMore,false);
+});
+test('reel ID ambiguity, same-origin blob and tall explore card',()=>{
+ const h=make(),link=(code,timed=false)=>({href:'https://www.instagram.com/reel/'+code+'/',querySelector:()=>timed?{}:null});
+ const root=links=>({querySelectorAll:s=>s==='[data-shortcode]'?[]:links,querySelector:()=>null,getAttribute:()=>null});
+ assert.equal(h.a.streamReelId(root([link('A'),link('B')])),null);
+ assert.equal(h.a.streamReelId(root([link('A',true),link('B')])).code,'A');
+ assert.equal(h.a.screenMediaUrl('blob:https://www.instagram.com/fixture',true),'blob:https://www.instagram.com/fixture');
+ assert.equal(h.a.screenMediaUrl('blob:https://other.invalid/fixture',true),'');
+ const tall={href:'https://www.instagram.com/reel/ABCDE/',offsetWidth:120,offsetHeight:290,querySelector:()=>({})};h.context.document.querySelectorAll=()=>[tall];assert.equal(h.a.gridAnchors().length,1);
 });
