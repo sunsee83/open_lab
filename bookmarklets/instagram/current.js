@@ -127,10 +127,10 @@ function sameOriginJson(url,scope=null){return apiChain=apiChain.catch(()=>{}).t
 async function resolve(code,kind='p',force=false,stats=false){
  live();if(!/^[\w-]+$/.test(code))throw Error('주소 오류');const cached=freshModel(code),f=failures.get(code);if(!force&&cached&&!stats)return cached;if(inFlight.has(code))return inFlight.get(code);if(!force&&f&&Date.now()-f.at<RETRY_MS&&!stats)throw f.error;
  const task=(async()=>{const embedded=embeddedObjects().filter(x=>mediaIdentity(x)===code);let item=(!force||!cached||stats)?embedded.find(hasMedia):null,last,source=item?'embedded':'api';
- const read=(items,src)=>{for(const x of items){const r=metricFromItem(x,code,kind);if(src==='embedded'){r.source=src;delete r.apiAt}if(countKeys.some(k=>r[k]!==undefined)||hasMedia(x))persistMetric(r)}};
- read(embedded,'embedded');const complete=()=>['views','shares'].every(k=>scalarNum(metricStore[code]?.[k])!==undefined),v=encodeURIComponent(JSON.stringify({shortcode:code}));
- for(const u of ['/graphql/query/?query_id=9496392173716084&variables='+v,'/graphql/query/?query_hash=2c4c2e343a8f64c625ba02b2aa12c7f8&variables='+v,'/'+(kind==='reel'?'reel':'p')+'/'+code+'/?__a=1&__d=dis']){if(item&&(!stats||complete()))break;try{const xs=matchedItems(await sameOriginJson(u),code);read(xs,'api');const m=xs.find(hasMedia);if(m&&(source!=='api'||!item)){item=m;source='api'}}catch(e){if(e.name==='AbortError')throw e;last=e;if([401,403,429].includes(e.status))break}}
- live();if(!item){refreshVisibleMetrics(code);if(stats&&cached)return cached;throw last||Error('원본 정보 없음')}const m={code,kind,item,username:usernameOf(item),type:mediaType(item),children:childItems(item),fetchedAt:Date.now()};cache.delete(code);cache.set(code,m);if(cache.size>80)cache.delete(cache.keys().next().value);failures.delete(code);captureCaption(m);refreshVisibleMetrics(code);return m})();
+ const obtained=new Set();const read=(items,src)=>{for(const x of items){const r=metricFromItem(x,code,kind);if(src==='embedded'){r.source=src;delete r.apiAt}for(const k of countKeys)if(r[k]!==undefined)obtained.add(k);if(countKeys.some(k=>r[k]!==undefined)||hasMedia(x))persistMetric(r)}};
+ read(embedded,'embedded');const complete=()=>countKeys.every(k=>obtained.has(k)),v=encodeURIComponent(JSON.stringify({shortcode:code}));
+ let queried=false;for(const u of ['/graphql/query/?query_id=9496392173716084&variables='+v,'/graphql/query/?query_hash=2c4c2e343a8f64c625ba02b2aa12c7f8&variables='+v,'/'+(kind==='reel'?'reel':'p')+'/'+code+'/?__a=1&__d=dis']){if(item&&(!stats||complete()&&(!force||queried)))break;queried=true;try{const xs=matchedItems(await sameOriginJson(u),code);read(xs,'api');const m=xs.find(hasMedia);if(m&&(source!=='api'||!item)){item=m;source='api'}}catch(e){if(e.name==='AbortError')throw e;last=e;if([401,403,429].includes(e.status))break}}
+ live();if(!item){if(stats&&obtained.size){refreshVisibleMetrics(code);return cached||null}throw last||Error('원본 정보 없음')}const m={code,kind,item,username:usernameOf(item),type:mediaType(item),children:childItems(item),fetchedAt:Date.now()};cache.delete(code);cache.set(code,m);if(cache.size>80)cache.delete(cache.keys().next().value);failures.delete(code);captureCaption(m);refreshVisibleMetrics(code);return m})();
  inFlight.set(code,task);try{return await task}catch(error){if(error.name!=='AbortError'&&!destroyed){failures.set(code,{error,at:Date.now()});if(failures.size>100)failures.delete(failures.keys().next().value)}throw error}finally{inFlight.delete(code)}
 }
 async function resolveCurrent(force=false,stats=false){const id=currentId(),generation=surfaceGeneration;if(!id)throw Error('게시물 링크를 먼저 확인하세요.');screenSnapshot(id,true);const m=await resolve(id.code,id.kind,force,stats);live();if(generation!==surfaceGeneration||currentId()?.code!==id.code)throw abortError();renderSheet();return m}
@@ -176,13 +176,13 @@ const metricWords=['(?:동영상\\s*)?(?:조회수?|재생수?|views?|plays?|vid
 function labeledCount(t,k){const word=metricWords[countKeys.indexOf(k)],num='([0-9][0-9,.]*(?:\\s*[억만천kKmM])?)',s=String(t||'').trim();if(!word)return;const m=s.match(new RegExp('^(?:'+word+')\\s*[:：]?\\s*'+num+'\\s*(?:회|개|번)?$','i'))||s.match(new RegExp('^'+num+'\\s*(?:회|개|번)?\\s*(?:'+word+')$','i'));return m?cleanCount(m[1]):undefined}
 function nativeMetrics(code,root){
  const r={shortcode:code,nativeAt:Date.now(),source:'native',fields:{}},counts=new Map(),add=(k,n)=>{if(n!==undefined){if(!counts.has(k))counts.set(k,new Set());counts.get(k).add(n)}},keys=t=>countKeys.filter((k,i)=>new RegExp('^(?:'+metricWords[i]+')(?:\\s|$|[:：])','i').test(t)||labeledCount(t,k)!==undefined);
- for(const b of root.querySelectorAll('button,[role="button"]')){if(ownNode(b))continue;const labels=elementLabels(b),ks=[...new Set(labels.flatMap(keys))];if(ks.length!==1)continue;const k=ks[0],texts=[b.textContent,...labels],p=b.parentElement,n=b.nextElementSibling;
+ for(const b of root.querySelectorAll('button,[role="button"]')){if(ownNode(b)||b.closest?.('[data-testid="comment"],[data-comment-id]'))continue;const labels=elementLabels(b),ks=[...new Set(labels.flatMap(keys))];if(ks.length!==1)continue;const k=ks[0],texts=[b.textContent,...labels],p=b.parentElement,n=b.nextElementSibling;
  if(n&&!n.matches('button,[role="button"]')&&!n.querySelector('button,[role="button"],svg'))texts.push(n.textContent);
  if(p&&p.querySelectorAll('button,[role="button"]').length===1)texts.push(p.textContent);
  const a=[...new Set(texts.map(t=>labeledCount(t,k)??cleanCount(t)).filter(x=>x!==undefined))];if(a.length===1)add(k,a[0])
  }
- for(const e of root.querySelectorAll('[aria-label],[title],[data-testid]')){if(ownNode(e)||e.closest?.('[data-testid="comment"],[data-comment-id]'))continue;
- for(const k of countKeys){for(const t of [e.getAttribute('aria-label'),e.getAttribute('title')])add(k,labeledCount(t,k));const test=e.getAttribute('data-testid')||'';if(new RegExp('^(?:reel-|video-|post-|media-)?(?:'+({views:'view|play',likes:'like',comments:'comment',reposts:'repost',shares:'share|send'}[k])+')-count$','i').test(test))add(k,labeledCount(e.textContent,k)??cleanCount(e.textContent))}
+ for(const e of root.querySelectorAll('[aria-label],[title],[data-testid],header span,footer span')){if(ownNode(e)||e.closest?.('[data-testid="comment"],[data-comment-id]'))continue;
+ for(const k of countKeys){for(const t of [e.getAttribute('aria-label'),e.getAttribute('title'),e.matches?.('header span,footer span')&&!e.children?.length?e.textContent:''])add(k,labeledCount(t,k));const test=e.getAttribute('data-testid')||'';if(new RegExp('^(?:reel-|video-|post-|media-)?(?:'+({views:'view|play',likes:'like',comments:'comment',reposts:'repost',shares:'share|send'}[k])+')-count$','i').test(test))add(k,labeledCount(e.textContent,k)??cleanCount(e.textContent))}
  }
  for(const [k,v] of counts)if(v.size===1){r[k]=[...v][0];r.fields[k]='화면 표시'}
  const t=Date.parse(root.querySelector('time[datetime]')?.getAttribute('datetime'));if(Number.isFinite(t))Object.assign(r,{postedAt:new Date(t).toISOString().slice(0,10),postedAtMs:t});
@@ -471,8 +471,8 @@ function textPanel(){
 function metrics(rec){if(!rec)return '';const v=metricValues(rec);return metricDefs.filter(([k])=>v[k]).map(([k,t])=>t+' '+v[k]).join(' · ')}
 const sourceLabel=s=>({native:'화면',embedded:'내장',api:'원본 응답'}[s]||'미확보');
 const statsAttempt=new Map();
-async function refreshStats(force=false){const id=currentId();if(!id)return;const code=id.code;if(!force&&(statsAttempt.has(code)||countKeys.every(k=>scalarNum(metricStore[code]?.[k])!==undefined)))return;
- statsAttempt.set(code,Date.now());if(statsAttempt.size>100)statsAttempt.delete(statsAttempt.keys().next().value);screenSnapshot(id,true);if(inFlight.has(code))try{await inFlight.get(code)}catch{}if(currentId()?.code!==code)return;
+async function refreshStats(force=false){const id=currentId();if(!id)return;const code=id.code;if(saveScope||commentJob)return;if(!force&&(Date.now()-(statsAttempt.get(code)||0)<CACHE_MS||countKeys.every(k=>scalarNum(metricStore[code]?.[k])!==undefined&&Date.now()-(metricStore[code]?.sources?.[k]?.at||0)<CACHE_MS)))return;
+ statsAttempt.set(code,Date.now());if(statsAttempt.size>100)statsAttempt.delete(statsAttempt.keys().next().value);screenSnapshot(id,true);if(inFlight.has(code))try{await inFlight.get(code)}catch{}if(currentId()?.code!==code||saveScope||commentJob)return;
  try{await resolveCurrent(true,true)}catch(e){if(e.name!=='AbortError'&&currentId()?.code===code)renderSheet()}
 }
 function info(){
