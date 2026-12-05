@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.4.3';
+const K='__RISAVE100',V='1.4.4';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -42,164 +42,53 @@ function ownNode(node){const el=node?.nodeType===1?node:node?.parentElement;retu
 function readJson(k,f){try{const x=JSON.parse(readStorage(k)||'');return x&&typeof x==='object'&&!Array.isArray(x)?x:f}catch{return f}}
 
 // 게시물 인식 및 화면 탐색
-function parseHref(h){try{const u=new URL(String(h||''),location.origin||'https://www.instagram.com');if(!/(^|\.)instagram\.com$/i.test(u.hostname))return null;const m=u.pathname.match(/^\/(?:[a-z0-9_.]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]+)\/?$/i);return m?{kind:/^reels?$/i.test(m[1])?'reel':m[1].toLowerCase(),code:m[2]}:null}catch{return null}}
-function routeId(){try{return parseHref(location.pathname)}catch{return null}}
-function pinnedId(){if(pin&&(pin.path!==routeSignature()||!pin.anchor?.isConnected||parseHref(pin.anchor.getAttribute('href'))?.code!==pin.id.code))pin=null;return pin?.id||null}
-function targetId(){return pinnedId()||(surfaceFrame?surfaceFrame.id:routeId()||(/^\/reels\/?$/i.test(location.pathname)?streamReelId():feedTargetId()||gridTargetId()))||null}
-function currentId(){if(renderTarget!==undefined)return renderTarget;if(locked&&locked.path!==routeSignature()){locked=null;pin=null}return locked?.id||targetId()}
-function targetRoot(id=currentId()){if(!id?.code||pinnedId()?.code===id.code)return null;const r=routeId();if(locked?.id.code===id.code&&locked.root?.isConnected){const root=locked.root;if(root.tagName==='ARTICLE'&&(feedPostId(root,root.querySelector('video,img'))?.code===id.code||r?.code===id.code)||root.tagName!=='ARTICLE'&&(r?.code===id.code||streamReelId(root)?.code===id.code))return root}const feed=feedItems().find(x=>x.id.code===id.code);if(feed)return feed.article;if(r?.code===id.code){const articles=[...document.querySelectorAll('article')];return articles.find(a=>[...a.querySelectorAll('a[href]')].some(x=>parseHref(x.getAttribute('href'))?.code===id.code))||(id.kind==='reel'?currentReelRoot():null)||(articles.length===1?articles[0]:null)}if(id.kind==='reel'&&streamReelId()?.code===id.code)return currentReelRoot();return null}
-function streamReelId(active=currentReelRoot()){if(!active)return null;const ids=[...new Map([...active.querySelectorAll('a[href]')].map(a=>parseHref(a.getAttribute('href'))).filter(id=>id?.kind==='reel').map(id=>[id.code,id])).values()];return ids.length===1?ids[0]:null}
-function screenSnapshot(id=currentId(),force=false,root=targetRoot(id)){if(root){mergeNative(id.code,root,force);screenCaption(id,root)}return root}
-function gridAnchors(){return [...document.querySelectorAll(POST_LINKS)].map(a=>{const id=parseHref(a.getAttribute('href')||''),img=a.querySelector('img');if(!id||!img)return null;const w=a.offsetWidth||img.offsetWidth||0,h=a.offsetHeight||img.offsetHeight||0;if(w<70||h<70||w>innerWidth*.52||h>w*1.7)return null;return{a,id}}).filter(Boolean)}
-function nearestVisible(items,nodeOf,checkWidth=false){
- const cy=innerHeight/2;let best=null,distance=Infinity;
- for(const x of items){
-  const r=nodeOf(x).getBoundingClientRect();
-  if(r.bottom<=0||r.top>=innerHeight||checkWidth&&(r.right<=0||r.left>=innerWidth))continue;
-  const d=Math.abs((r.top+r.bottom)/2-cy);
-  if(d<distance){best=x.id;distance=d}
- }
- return best;
-}
-function gridTargetId(xs=gridAnchors()){return nearestVisible(xs,x=>x.a,true)}
-function nearScreen(el){const r=el.getBoundingClientRect();return r.bottom>-innerHeight*.5&&r.top<innerHeight*1.5}
-function feedPostId(article,media){
- const links=[...article.querySelectorAll(POST_LINKS)].filter(a=>!ownNode(a));
- const unique=xs=>[...new Map(xs.map(a=>parseHref(a.getAttribute('href')||'')).filter(Boolean).map(id=>[id.code,id])).values()];
- const timed=unique(links.filter(a=>a.querySelector('time[datetime]')));
- if(timed.length)return timed.length===1?timed[0]:null;
- const wrapped=media?.closest?.('a[href]'),bound=wrapped&&links.includes(wrapped)?parseHref(wrapped.getAttribute('href')||''):null;
- if(bound)return bound;
- const ids=unique(links);
- return ids.length===1?ids[0]:null;
-}
-function feedItems(){
- const out=[];
- for(const article of document.querySelectorAll('article')){
-  if(ownNode(article))continue;
-  let media=null,area=0;
-  for(const node of article.querySelectorAll('video,img')){
-   if(ownNode(node)||node.clientWidth<180)continue;
-   const a=node.clientWidth*node.clientHeight;if(a>area){area=a;media=node}
-  }
-  if(!media)continue;
-  const id=feedPostId(article,media);if(id)out.push({article,id,media});
- }
- return out;
-}
-function feedTargetId(xs=feedItems()){return nearestVisible(xs,x=>x.article)}
-function readSurfaceFrame(grids,feeds){
- const route=routeId(),stream=/^\/reels\/?$/i.test(location.pathname);
- const root=stream||route?.kind==='reel'?currentReelRoot():null;
- return {id:pinnedId()||route||(stream?streamReelId(root):feedTargetId(feeds)||gridTargetId(grids)),reelRoot:root};
-}
-function visibleArea(node,stop){const r=node.getBoundingClientRect();let l=Math.max(0,r.left),t=Math.max(0,r.top),right=Math.min(innerWidth,r.right),bottom=Math.min(innerHeight,r.bottom);for(let p=node.parentElement;p;p=p.parentElement){const st=getComputedStyle(p);if(st.visibility==='hidden'||st.display==='none'||Number(st.opacity)===0)return 0;const b=p.getBoundingClientRect();if(/^(hidden|auto|scroll|clip)$/.test(st.overflowX)){l=Math.max(l,b.left);right=Math.min(right,b.right)}if(/^(hidden|auto|scroll|clip)$/.test(st.overflowY)){t=Math.max(t,b.top);bottom=Math.min(bottom,b.bottom)}if(p===stop)break}return Math.max(0,right-l)*Math.max(0,bottom-t)}
-function screenMediaUrl(raw){if(typeof raw!=='string'||!raw.trim())return '';try{const u=new URL(raw,location.href);return u.protocol==='https:'&&/(^|\.)(?:cdninstagram\.com|instagram\.com|fbcdn\.net)$/i.test(u.hostname)&&u.href!==location.href&&!parseHref(u.href)?u.href:''}catch{return ''}}
-function reelScreenMedia(root,id){
- if(!root||!id?.code||streamReelId(root)?.code!==id.code)return null;
- const videos=[...root.querySelectorAll('video')].filter(v=>!ownNode(v));if(videos.length!==1)return null;
- const node=videos[0],url=screenMediaUrl(node.currentSrc||node.src||'');if(url)return {url,video:true,code:id.code,node};
- const poster=screenMediaUrl(node.poster||'');return poster?{url:poster,video:false,code:id.code,node}:null;
-}
-function visibleMedia(id=currentId(),carouselRoot=null){
- if(!id?.code||pin&&pin.id.code===id.code)return null;
- if(!routeId()&&id.kind==='reel'&&/^\/reels\/?$/i.test(location.pathname))return reelScreenMedia(currentReelRoot(),id);
- const route=routeId();let root=targetRoot(id),mainFallback=false;
- if(!root&&route?.code===id.code){root=document.querySelector('main,[role="main"]');mainFallback=!!root}
- if(carouselRoot?.isConnected)root=carouselRoot;
- if(!root)return null;
- const nodes=[];
- for(const n of root.querySelectorAll('video,img')){
-  const dialog=n.closest('[role="dialog"]');if(ownNode(n)||dialog&&!dialog.contains(root)&&![...dialog.querySelectorAll('a[href]')].some(x=>parseHref(x.getAttribute('href'))?.code===id.code))continue;
-  const a=n.closest('a[href]'),link=a&&parseHref(a.getAttribute('href'));if(link&&link.code!==id.code||mainFallback&&a&&!link)continue;
-  const r=n.getBoundingClientRect(),screen=visibleArea(n,root);if(r.width<180||r.height<120||screen<Math.max(14000,r.width*r.height*.40))continue;
-  const video=n.tagName==='VIDEO',url=screenMediaUrl(n.currentSrc||n.src||'');if(!url)continue;
-  if(!video&&n.naturalWidth===0)continue;
-  nodes.push({area:screen,url,video,code:id.code,node:n})
- }
- nodes.sort((a,b)=>b.area-a.area);const first=nodes[0];if(!first||!first.video&&nodes.some(x=>x.video&&x.area>first.area*.6))return null;
- return {url:first.url,video:first.video,code:first.code,node:first.node}
-}
-function reelView(){return routeId()?.kind==='reel'||/^\/reels\/?$/i.test(location.pathname)}
+function parseHref(h){try{const u=new URL(h,location.origin),m=u.pathname.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)\/?$/i);return /(^|\.)instagram\.com$/i.test(u.hostname)&&m?{kind:/^reels?$/i.test(m[1])?'reel':m[1].toLowerCase(),code:m[2]}:null}catch{return null}}
+function routeId(){return parseHref(location.pathname)}
 function routeSignature(){const id=routeId();return id?id.kind+':'+id.code:location.pathname+location.search}
 function surfaceSignature(id=currentId()){return routeSignature()+'|'+(id?.code||'')}
-function carouselUrlSlot(){const n=Number(new URLSearchParams(location.search).get('img_index'));return Number.isInteger(n)&&n>0?n:null}
+function pinnedId(){if(pin&&(pin.path!==routeSignature()||!pin.anchor?.isConnected||parseHref(pin.anchor.href)?.code!==pin.id.code))pin=null;return pin?.id}
+const reelStream=()=>/^\/reels\/?$/i.test(location.pathname);
+function reelView(){return routeId()?.kind==='reel'||reelStream()}
+function targetId(){return pinnedId()||(surfaceFrame?surfaceFrame.id:readSurfaceFrame(gridAnchors(),feedItems()).id)}
+function currentId(){if(renderTarget!==undefined)return renderTarget;if(locked&&locked.path!==routeSignature())locked=pin=null;return locked?.id||targetId()}
+function uniqueIds(xs){return [...new Map(xs.map(x=>parseHref(x.href)).filter(Boolean).map(x=>[x.code,x])).values()]}
+function feedPostId(a,media){const links=[...a.querySelectorAll(POST_LINKS)],timed=uniqueIds(links.filter(x=>x.querySelector('time[datetime]')));if(timed.length)return timed.length===1?timed[0]:null;const ids=uniqueIds(links),bound=parseHref(media?.closest('a[href]')?.href);return bound&&ids.some(x=>x.code===bound.code)?bound:ids.length===1?ids[0]:null}
+function gridAnchors(){return [...document.querySelectorAll(POST_LINKS)].flatMap(a=>{const id=parseHref(a.href),img=a.querySelector('img'),w=a.offsetWidth||img?.offsetWidth,h=a.offsetHeight||img?.offsetHeight;return id&&img&&w>=70&&h>=70&&w<=innerWidth*.52&&h<=w*1.7?[{a,id}]:[]})}
+function feedItems(){return [...document.querySelectorAll('article')].flatMap(article=>{if(ownNode(article))return [];const media=[...article.querySelectorAll('video,img')].filter(x=>!ownNode(x)&&x.clientWidth>=180).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0],id=media&&feedPostId(article,media);return id?[{article,id,media}]:[]})}
+function nearScreen(e){const r=e.getBoundingClientRect();return r.bottom>-innerHeight*.5&&r.top<innerHeight*1.5}
+function nearest(xs){return xs.map(x=>({id:x.id,r:(x.a||x.article).getBoundingClientRect()})).filter(x=>x.r.bottom>0&&x.r.top<innerHeight&&x.r.right>0&&x.r.left<innerWidth).sort((a,b)=>Math.abs(a.r.top+a.r.bottom-innerHeight)-Math.abs(b.r.top+b.r.bottom-innerHeight))[0]?.id}
+function visibleArea(e,stop){const r=e.getBoundingClientRect();let l=Math.max(0,r.left),t=Math.max(0,r.top),w=Math.min(innerWidth,r.right),h=Math.min(innerHeight,r.bottom);for(let p=e.parentElement;p;p=p.parentElement){const c=getComputedStyle(p),b=p.getBoundingClientRect();if(c.visibility==='hidden'||c.display==='none'||+c.opacity===0)return 0;if(/hidden|auto|scroll|clip/.test(c.overflowX)){l=Math.max(l,b.left);w=Math.min(w,b.right)}if(/hidden|auto|scroll|clip/.test(c.overflowY)){t=Math.max(t,b.top);h=Math.min(h,b.bottom)}if(p===stop)break}return Math.max(0,w-l)*Math.max(0,h-t)}
+function currentReelRoot(){const stream=reelStream(),xs=[...document.querySelectorAll('video')].filter(x=>{const r=x.getBoundingClientRect();return !ownNode(x)&&r.width>=150&&r.height>=200&&visibleArea(x)>=r.width*r.height*.35&&(!stream||r.top<=innerHeight/2&&r.bottom>=innerHeight/2)});if(!xs.length||stream&&xs.length!==1)return null;const v=xs.sort((a,b)=>visibleArea(b)-visibleArea(a))[0];for(let p=v.parentElement,i=0;p&&i<6&&p.querySelectorAll('video').length===1;p=p.parentElement,i++)if(stream?uniqueIds([...p.querySelectorAll(POST_LINKS)]).some(x=>x.kind==='reel'):p.querySelectorAll('button,[role="button"]').length>=3)return p;return v.parentElement}
+function streamReelId(root=currentReelRoot()){const ids=root?uniqueIds([...root.querySelectorAll(POST_LINKS)]).filter(x=>x.kind==='reel'):[];return ids.length===1?ids[0]:null}
+function readSurfaceFrame(grids,feeds){const route=routeId(),root=reelView()?currentReelRoot():null;return {id:pinnedId()||route||(reelStream()?streamReelId(root):nearest(feeds)||nearest(grids)),reelRoot:root}}
+function targetRoot(id=currentId()){
+ if(!id?.code||pinnedId()?.code===id.code)return null;const route=routeId(),feed=feedItems().find(x=>x.id.code===id.code);if(feed)return feed.article;
+ const root=currentReelRoot();if(id.kind==='reel'&&(route?.code===id.code||streamReelId(root)?.code===id.code))return root;
+ if(route?.code===id.code){const xs=[...document.querySelectorAll('article')];return xs.find(x=>uniqueIds([...x.querySelectorAll(POST_LINKS)]).some(y=>y.code===id.code))||(xs.length===1?xs[0]:null)}return null
+}
+function screenSnapshot(id=currentId(),force=false,root=targetRoot(id)){if(root&&id){mergeNative(id.code,root,force);screenCaption(id,root)}return root}
+function screenMediaUrl(raw){try{const u=new URL(raw,location.href);return raw&&u.protocol==='https:'&&/(^|\.)(cdninstagram\.com|instagram\.com|fbcdn\.net)$/i.test(u.hostname)&&u.href!==location.href&&!parseHref(u.href)?u.href:''}catch{return ''}}
+function visibleMedia(id=currentId(),scope=null){
+ if(!id?.code||pinnedId())return null;const root=scope||targetRoot(id);if(!root)return null;
+ const xs=[...root.querySelectorAll('video,img')].flatMap(node=>{const r=node.getBoundingClientRect(),area=visibleArea(node,root),link=parseHref(node.closest('a[href]')?.href),video=node.tagName==='VIDEO',url=screenMediaUrl(node.currentSrc||node.src);
+ return !ownNode(node)&&(!link||link.code===id.code)&&r.width>=180&&r.height>=120&&area>=Math.max(14000,r.width*r.height*.4)&&url&&(video||node.naturalWidth)?[{node,area,video,url,code:id.code}]:[]}).sort((a,b)=>b.area-a.area);
+ const x=xs[0];return x&&!(!x.video&&xs.some(y=>y.video&&y.area>x.area*.6))?x:null
+}
+function carouselUrlSlot(){const n=+new URLSearchParams(location.search).get('img_index');return Number.isInteger(n)&&n>0?n:null}
 function nativeCarousel(v=visibleMedia()){
- if(!v?.node||pinnedId()||currentId()?.code!==v.code)return null;
- const root=targetRoot({code:v.code,kind:currentId()?.kind});if(!root||!root.contains(v.node))return null;
- const control=(el,pattern)=>[...el.querySelectorAll('button,[role="button"]')].find(b=>!ownNode(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&elementLabels(b).some(label=>pattern.test(label))&&b.getClientRects().length);
- let candidate=null;
- for(let el=v.node.parentElement;el&&root.contains(el);el=el.parentElement){
-  const next=control(el,/^(?:next(?: (?:slide|photo|image))?|다음(?: (?:사진|슬라이드|이미지))?)$/i),previous=control(el,/^(?:go back|previous(?: (?:slide|photo|image))?|이전(?: (?:사진|슬라이드|이미지))?|뒤로)$/i);
-  if(next||previous){candidate={next,previous,span:el};break}
-  if(el===root)break;
- }
- return candidate;
-}
-function sameCarouselTarget(id,span){const root=targetRoot(id);return currentId()?.code===id.code&&span?.isConnected&&!!root&&root.contains(span)}
-async function waitCarouselStep(id,before,span){
- const until=Date.now()+2400;let result=null,stable=0;
- while(Date.now()<until){
-  live();if(!sameCarouselTarget(id,span))throw abortError('다른 게시물로 이동했어요.');
-  await new Promise(resolve=>setTimeout(resolve,100));
-  if(!span?.isConnected)throw Error('게시물 화면이 바뀌었어요. 전체 저장을 다시 눌러주세요.');
-  const v=visibleMedia(id,span);
-  if(!v||v.url===before.url&&v.node===before.node){result=null;stable=0;continue}
-  if(v.url===result?.url&&v.node===result?.node){if(++stable>=2)return v}else{result=v;stable=0}
- }
- throw Error('다음 사진이 화면에 나타나지 않았어요. 전체를 확인하지 못했어요.');
-}
-async function readVisibleCarousel(id){
- let shot=visibleMedia(id),start=0,index=0;const found=[],span=nativeCarousel(shot)?.span,originalSlot=routeId()?.code===id.code?carouselUrlSlot():null,expected=current?.code===id.code?expectedSlides(current):0;
- if(!span)throw Error('이 게시물은 화면에서 전체 사진을 확인할 수 없어요.');
- try{
-  while(nativeCarousel(shot)?.previous){
-   if(start>=39)throw Error('첫 사진을 확인하지 못했어요.');
-   nativeCarousel(shot).previous.click();shot=await waitCarouselStep(id,shot,span);start++;index--;
-  }
-  if(originalSlot!==null&&((carouselUrlSlot()??1)!==1||start!==originalSlot-1))throw Error('첫 사진으로 이동하지 못했어요. 파일은 저장하지 않았어요.');
-  const startIndex=index;
-  for(;;){
-   if(!shot||found.length>=40)throw Error('게시물의 끝을 확인하지 못했어요.');
-   const slot=routeId()?.code===id.code?carouselUrlSlot():null;if(slot!==null&&slot!==found.length+1)throw Error('사진 순서가 바뀌었어요. 파일은 저장하지 않았어요.');
-   found.push(shot);
-   const next=nativeCarousel(shot)?.next;
-   if(!next){
-    const lastItem=shot.node.closest('li');
-    if(found.length<expected||lastItem?.nextElementSibling?.querySelector('img,video'))throw Error('뒤에 남은 항목을 열지 못했어요. 일부만 저장하지 않고 중단했어요.');
-    break;
-   }
-   next.click();shot=await waitCarouselStep(id,shot,span);index++;
-  }
-  if(found.length<2||index-startIndex+1!==found.length)throw Error('전체 사진을 확인하지 못했어요.');
-  return found;
- } finally {
-  try{while(index!==0&&sameCarouselTarget(id,span)){const go=index>0?'previous':'next',button=nativeCarousel(shot)?.[go];if(!button)break;button.click();shot=await waitCarouselStep(id,shot,span);index+=index>0?-1:1}}catch{}
- }
+ const root=v&&targetRoot(currentId());if(!root||!root.contains(v.node)||currentId()?.code!==v.code)return null;
+ const labels=[/^(next(?: (slide|photo|image))?|다음( (사진|슬라이드|이미지))?)$/i,/^(go back|previous(?: (slide|photo|image))?|이전( (사진|슬라이드|이미지))?|뒤로)$/i];
+ for(let span=v.node.parentElement;span&&root.contains(span);span=span.parentElement){const bs=[...span.querySelectorAll('button,[role="button"]')].filter(b=>!ownNode(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length),[next,previous]=labels.map(re=>bs.find(b=>elementLabels(b).some(t=>re.test(t))));if(next||previous)return {span,next,previous};if(span===root)break}return null
 }
 async function screenAlbumModel(id=currentId()){
- if(!id?.code||!nativeCarousel())throw Error('캐러셀 사진을 화면에 먼저 열어주세요.');
- const shots=await readVisibleCarousel(id);
- if(currentId()?.code!==id.code)throw abortError('다른 게시물로 이동했어요.');
- const children=shots.map(v=>v.video?{video_url:v.url,is_video:true,display_url:v.node?.poster||''}:{display_url:v.url});
- return {code:id.code,kind:id.kind,type:'carousel',screen:true,username:'unknown',children,item:{carousel_media:children}};
-}
-function currentReelRoot(){
- const mid=innerHeight/2,stream=/^\/reels\/?$/i.test(location.pathname),videos=[];
- for(const v of document.querySelectorAll('video')){
-  if(ownNode(v))continue;const r=v.getBoundingClientRect(),area=visibleArea(v);
-  if(r.width<150||r.height<200||area<r.width*r.height*.35||stream&&(r.top>mid||r.bottom<mid))continue;
-  videos.push({v,area});
- }
- videos.sort((a,b)=>b.area-a.area);
- if(!videos.length||stream&&videos.length!==1)return null;
- const video=videos[0].v;let fallback=video.parentElement;
- for(let n=video.parentElement,i=0;n&&i<6;i++,n=n.parentElement){
-  if(n.querySelectorAll('video').length!==1)break;
-  if(stream){if([...n.querySelectorAll('a[href]')].some(a=>parseHref(a.getAttribute('href'))?.kind==='reel'))return n}
-  else if(n.querySelectorAll('button,[role="button"]').length>=3)return n;
- }
- return fallback;
+ let v=visibleMedia(id),pos=0,span=nativeCarousel(v)?.span;const shots=[],original=carouselUrlSlot(),expected=expectedSlides(currentModel());
+ if(!span)throw Error('전체 목록 미확인');
+ async function step(dir){const b=nativeCarousel(v)?.[dir];if(!b)return false;const old=v;let last,stable=0;b.click();for(let i=0;i<24;i++){live();if(currentId()?.code!==id.code||!span.isConnected||!targetRoot(id)?.contains(span))throw abortError();await new Promise(ok=>setTimeout(ok,100));const x=visibleMedia(id,span);if(x&&x.url!==old.url){if(last?.url===x.url){if(++stable>=2){v=x;pos+=dir==='next'?1:-1;return true}}else{last=x;stable=0}}else{last=null;stable=0}}throw Error('사진 전환 확인 실패')}
+ try{while(await step('previous'))if(pos<=-40)throw Error('첫 사진 미확인');if(original&&pos!==1-original)throw Error('사진 순서 미확인');
+ do{if(shots.length>=40||carouselUrlSlot()&&carouselUrlSlot()!==shots.length+1)throw Error('사진 순서 미확인');shots.push(v)}while(await step('next'));
+ if(shots.length<2||shots.length<expected||v.node.closest('li')?.nextElementSibling?.querySelector('img,video'))throw Error('전체 목록 미확인');
+ const children=shots.map(x=>x.video?{video_url:x.url,is_video:true,display_url:x.node.poster||''}:{display_url:x.url});return {code:id.code,kind:id.kind,type:'carousel',screen:true,username:'unknown',children,item:{carousel_media:children}}
+ }finally{try{while(pos&&currentId()?.code===id.code)if(!await step(pos>0?'previous':'next'))break}catch{}}
 }
 
 // 원본 조회 및 미디어 메타데이터
@@ -370,104 +259,52 @@ async function runResearch(kind,selection=null){
 }
 
 // 미디어 파일 검사 및 다운로드 대상
-function boxHeader(v,pos,end,available=v.byteLength){
- if(pos+8>Math.min(end,available))throw Error('잘린 MP4 box');
- let size=v.getUint32(pos),head=8;
- if(size===1){if(pos+16>Math.min(end,available))throw Error('잘린 MP4 box');size=v.getUint32(pos+8)*4294967296+v.getUint32(pos+12);head=16}else if(!size)size=end-pos;
- if(!Number.isSafeInteger(size)||size<head||pos+size>end)throw Error('잘못된 MP4 box 크기');
- return {type:String.fromCharCode(...new Uint8Array(v.buffer,v.byteOffset+pos+4,4)),size,head};
-}
-function moovTracks(buffer){const v=new DataView(buffer),tracks=new Set();function walk(start,end,path=[]){for(let p=start;p<end;){const b=boxHeader(v,p,end),next=[...path,b.type];if(b.type==='hdlr'&&path.join('/')==='trak/mdia'&&b.size>=b.head+12){const kind=String.fromCharCode(...new Uint8Array(buffer,p+b.head+8,4));tracks.add(kind)}else if(['trak','mdia'].includes(b.type))walk(p+b.head,p+b.size,next);p+=b.size}}walk(0,v.byteLength);return tracks}
+function boxHeader(v,p,end){if(p+8>v.byteLength)throw Error('MP4 헤더 오류');let size=v.getUint32(p),head=8;if(size===1){if(p+16>v.byteLength)throw Error('MP4 헤더 오류');size=v.getUint32(p+8)*4294967296+v.getUint32(p+12);head=16}else if(!size)size=end-p;if(size<head||p+size>end||!Number.isSafeInteger(size))throw Error('MP4 크기 오류');return {size,head,type:String.fromCharCode(...new Uint8Array(v.buffer,v.byteOffset+p+4,4))}}
 async function inspectMp4(blob){
- let ftyp=false,mdat=false,tracks=new Set();
- for(let p=0;p<blob.size;){
-  const v=new DataView(await blob.slice(p,p+16).arrayBuffer()),{type,size,head}=boxHeader(v,0,blob.size-p);
-  if(type==='ftyp'&&size>=16)ftyp=true;
-  if(type==='mdat'&&size>head)mdat=true;
-  if(type==='moov'){if(size>8*1024*1024)throw Error('MP4 메타데이터가 너무 큽니다');tracks=moovTracks(await blob.slice(p+head,p+size).arrayBuffer())}
-  p+=size;
- }
- if(!ftyp||!mdat||!tracks.size)throw Error('MP4 미디어 구조를 확인할 수 없습니다');
- return {video:tracks.has('vide'),audio:tracks.has('soun')};
+ const tracks=new Set(),types=new Set();for(let p=0;p<blob.size;){const {type,size,head}=boxHeader(new DataView(await blob.slice(p,p+16).arrayBuffer()),0,blob.size-p);
+ if(type==='ftyp'&&size>=16||type==='mdat'&&size>head)types.add(type);
+ if(type==='moov'){if(size>8*1024*1024)throw Error('MP4 메타데이터 초과');const v=new DataView(await blob.slice(p+head,p+size).arrayBuffer());function walk(a,b,path=''){for(let i=a;i<b;){const x=boxHeader(v,i,b);if(x.type==='hdlr'&&path==='trak/mdia'&&x.size>=x.head+12)tracks.add(String.fromCharCode(...new Uint8Array(v.buffer,i+x.head+8,4)));else if(['trak','mdia'].includes(x.type))walk(i+x.head,i+x.size,path?path+'/'+x.type:x.type);i+=x.size}}walk(0,v.byteLength)}
+ p+=size}
+ if(types.size!==2||!tracks.size)throw Error('MP4 구조 오류');return {video:tracks.has('vide'),audio:tracks.has('soun')}
 }
-async function imageType(blob){const b=new Uint8Array(await blob.slice(0,32).arrayBuffer());if(b[0]===255&&b[1]===216&&b[2]===255)return 'jpg';if(b[0]===137&&String.fromCharCode(...b.slice(1,4))==='PNG')return 'png';if(String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP')return 'webp';if(String.fromCharCode(...b.slice(4,8))==='ftyp'&&/avif|avis/.test(String.fromCharCode(...b.slice(8))))return 'avif';throw Error('지원되는 원본 이미지 형식이 아닙니다')}
+async function imageType(blob){const b=new Uint8Array(await blob.slice(0,32).arrayBuffer()),t=String.fromCharCode(...b);if(b[0]===255&&b[1]===216&&b[2]===255)return 'jpg';if(b[0]===137&&t.slice(1,4)==='PNG')return 'png';if(t.startsWith('RIFF')&&t.slice(8,12)==='WEBP')return 'webp';if(t.slice(4,8)==='ftyp'&&/avif|avis/.test(t.slice(8)))return 'avif';throw Error('이미지 형식 오류')}
+async function verifiedSuffix(blob,video){if(!video)return imageType(blob);const t=await inspectMp4(blob);if(!t.video||!t.audio)throw Error('영상·오디오 포함 MP4 없음');return 'mp4'}
 async function verifiedMedia(m,video=false,cover=false){
- let last=Error(video?'소리 포함 원본 영상 URL 없음':'이미지 주소 없음');
- for(let pass=0;pass<2;pass++){
-  const urls=video?[...videoVersions(m.item).map(x=>x.url),m.item?.video_url]:cover?[explicitCover(m.item)]:imageCandidates(m.item).map(x=>x.url);
-  let expired=false;
-  for(const url of [...new Set(urls.filter(Boolean))].slice(0,video?4:3)){
-   try{
-    const x=await fetchMedia(url);
-    return {...x,suffix:await verifiedSuffix(x.blob,video)};
-   }catch(e){if(e.name==='AbortError')throw e;last=e;if([401,403,404].includes(e.status))expired=true}
-  }
-  if(pass||!expired||!m.code)break;m=await resolve(m.code,m.kind,true);
- }
- throw last;
+ let last=Error('원본 주소 없음');for(let pass=0;pass<2;pass++){let expired=false;const urls=video?[...videoVersions(m.item).map(x=>x.url),m.item?.video_url]:cover?[explicitCover(m.item)]:imageCandidates(m.item).map(x=>x.url);
+ for(const u of [...new Set(urls.filter(Boolean))].slice(0,video?4:3))try{const x=await fetchMedia(u);return {...x,suffix:await verifiedSuffix(x.blob,video)}}catch(e){if(e.name==='AbortError')throw e;last=e;expired||=[401,403,404].includes(e.status)}
+ if(pass||!expired||!m.code)break;m=await resolve(m.code,m.kind,true)}throw last
 }
-async function verifiedSuffix(blob,video){
- if(!video)return imageType(blob);
- const tracks=await inspectMp4(blob);if(!tracks.video||!tracks.audio)throw Error('영상과 오디오 트랙이 함께 있는 MP4를 찾지 못했습니다');return 'mp4';
-}
-function verifiedVideo(m){return verifiedMedia(m,true)}
-function base(m){return`IG_${safe(m?.code)}${m?.screen?'_screen':''}`}
-function ext(type,url=''){type=String(type||'').toLowerCase();if(type.includes('png')||/\.png(?:[?#]|$)/i.test(url))return'png';if(type.includes('webp')||/\.webp(?:[?#]|$)/i.test(url))return'webp';if(type.includes('avif')||/\.avif(?:[?#]|$)/i.test(url))return'avif';return'jpg'}
-async function firstFrame(url){const x=await fetchMedia(url),u=URL.createObjectURL(x.blob),v=document.createElement('video');v.setAttribute('data-ri-owned','');v.muted=true;v.playsInline=true;v.preload='auto';v.style='position:fixed;left:-9999px;top:-9999px;width:2px;height:2px';document.body.appendChild(v);function wait(event,start,ms){return new Promise((ok,no)=>{const done=e=>{clearTimeout(to);v.removeEventListener(event,good);v.removeEventListener('error',bad);e?no(e):ok()},good=()=>done(),bad=()=>done(Error('영상 프레임 로드 실패')),to=setTimeout(()=>done(Error('프레임 로드 시간초과')),ms);v.addEventListener(event,good,{once:true});v.addEventListener('error',bad,{once:true});start()})}try{await wait('loadeddata',()=>{v.src=u;v.load()},12000);live();v.pause();if(v.currentTime!==0)await wait('seeked',()=>v.currentTime=0,4000);live();if(!v.videoWidth||!v.videoHeight)throw Error('영상 크기 확인 실패');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('JPG 생성 실패')),'image/jpeg',.95))}finally{v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(u)}}
-function mediaFile(m,kind){
- const stem=base(m),cover=kind==='image'&&explicitCover(m.item);
- const name=kind==='video'?stem+'.mp4':kind==='audio'?stem+'_a.m4a':kind==='image'?(cover?stem+'_c.'+ext('',cover):stem+'_f.jpg'):stem+'.'+ext('',imageUrl(m.item));
- return {name,label:({video:'영상',audio:'오디오',image:cover?'대표 이미지':'첫 장면',photo:'사진'})[kind],async get(){
-  if(kind==='video')return {blob:(await verifiedVideo(m)).blob,note:'오디오 포함'};
-  if(kind==='audio'){
-   const url=dashAudio(dash(m.item));if(!url)throw Error('다운로드할 오디오 파일을 확인하지 못했습니다.');
-   const {blob}=await fetchMedia(url),tracks=await inspectMp4(blob);
-   if(!tracks.audio||tracks.video)throw Error('분리 오디오 파일이 아닙니다');return {blob};
-  }
-  if(kind==='image'&&!cover)return {blob:await firstFrame(videoUrl(m.item)),note:'첫 장면'};
-  const {blob,suffix}=await verifiedImage(m,!!cover);
-  return {blob,name:stem+(cover?'_c.':'.')+suffix,note:cover?'게시물 대표 이미지':''};
- }};
-}
-async function saveKind(kind,m,dest){m=m||capturedModel();return saveOne(m,dest,kind,mediaFile(m,kind))}
 function verifiedImage(m,cover=false){return verifiedMedia(m,false,cover)}
-async function carouselMedia(m,i){
- const children=x=>x.children?.length?x.children:childItems(x.item),original=children(m)[i],identity=slideFingerprint(original);
- if(!original||!identity)throw Error('슬라이드 항목 없음');
- let child=original;
- try{return await verifiedMedia({item:child,code:''},isVideo(child))}
- catch(e){if(m.screen||e.name==='AbortError'||![401,403,404].includes(e.status))throw e}
- const fresh=await resolve(m.code,m.kind,true);child=children(fresh)[i];
- if(!child||slideFingerprint(child)!==identity)throw Error('슬라이드가 변경되었습니다. 다시 확인하세요.');
- return verifiedMedia({item:child,code:''},isVideo(child));
+function base(m){return 'IG_'+safe(m?.code)+(m?.screen?'_screen':'')}
+function ext(type,url=''){return /png|webp|avif/i.exec(type||url.match(/\.(png|webp|avif)(?:[?#]|$)/i)?.[1]||'')?.[0].toLowerCase()||'jpg'}
+async function firstFrame(url){
+ const {blob}=await fetchMedia(url),u=URL.createObjectURL(blob),v=document.createElement('video');v.setAttribute('data-ri-owned','');Object.assign(v,{muted:true,playsInline:true,preload:'auto',style:'position:fixed;left:-9999px;width:2px;height:2px'});document.body.append(v);
+ try{await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('프레임 시간 초과')),12000);v.onloadeddata=()=>{clearTimeout(t);ok()};v.onerror=()=>{clearTimeout(t);no(Error('프레임 로드 실패'))};v.src=u;v.load()});live();v.pause();const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;if(!c.width||!c.height)throw Error('프레임 크기 오류');c.getContext('2d').drawImage(v,0,0);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('JPG 생성 실패')),'image/jpeg',.95))}finally{v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(u)}
 }
-function carouselIndexes(count,selection){if(!count)throw Error('슬라이드 항목 없음');if(selection==null)return Array.from({length:count},(_,i)=>i);const values=[...selection];if(!values.length)throw Error('저장할 장을 선택해주세요');if(values.some(i=>!Number.isInteger(i)||i<0||i>=count))throw Error('현재 게시물의 슬라이드를 다시 선택해주세요');return [...new Set(values)].sort((a,b)=>a-b)}
-function slideFingerprint(child){const identity=String(child?.pk||child?.id||mediaIdentity(child)||'');if(identity)return 'id:'+identity;const raw=isVideo(child)?videoUrl(child):imageUrl(child);return raw?'url:'+raw.split(/[?#]/)[0]:''}
-async function saveCarousel(m,selection=null,onSaved,retryRecord=null,chosen=null){
- m=m||capturedModel();const children=m.children?.length?m.children:childItems(m.item);
- if(children.length<expectedSlides(m))throw Error('전체 목록 미확인. 게시물에서 사진·영상 목록을 확인하세요.');
- const keys=carouselIndexes(children.length,selection),first=children[keys[0]],stem=base(m)+'_'+String(keys[0]+1).padStart(2,'0');
- const single=keys.length===1&&!(retryRecord?.transport==='archive'&&saveMode==='default'&&multiDownload==='zip');
- const dest=chosen||(single?destination(stem+'.'+(isVideo(first)?'mp4':ext('',imageUrl(first)))):batchDestination(stem+'.jpg'));
- return saveBatch(m,'carousel',keys,dest,retryRecord,entry=>({async get(){
-  const check=()=>{if(selection!=null&&currentId()?.code!==m.code)throw abortError('다른 게시물로 이동했습니다')};
-  check();const x=await carouselMedia(m,entry.key);check();return {blob:x.blob,name:base(m)+'_'+String(entry.key+1).padStart(2,'0')+'.'+x.suffix};
- }}),onSaved,selection!=null&&keys.length<children.length);
+function mediaFile(m,k){
+ const stem=base(m),cover=k==='image'&&explicitCover(m.item),suffix=k==='video'?'.mp4':k==='audio'?'_a.m4a':k==='image'?(cover?'_c.'+ext('',cover):'_f.jpg'):'.'+ext('',imageUrl(m.item));
+ return {name:stem+suffix,label:({video:'영상',audio:'오디오',image:cover?'대표 이미지':'첫 장면',photo:'사진'})[k],async get(){
+ if(k==='audio'){const {blob}=await fetchMedia(dashAudio(dash(m.item))),t=await inspectMp4(blob);if(!t.audio||t.video)throw Error('분리 오디오 없음');return {blob}}
+ if(k==='image'&&!cover)return {blob:await firstFrame(videoUrl(m.item)),note:'첫 장면'};
+ const x=await verifiedMedia(m,k==='video',!!cover);return {blob:x.blob,name:stem+(cover?'_c.':'.')+x.suffix,note:k==='video'?'오디오 포함':cover?'대표 이미지':''}
+ }}
 }
-function saveSelectedCarousel(){const m=pickerModel(),state=fullCarousel(m)?albumSelection(m):null;if(!state?.indexes.size)throw Error('다운로드할 파일을 선택하세요.');return saveCarousel(m,[...state.indexes])}
-function saveSelectedVideo(){const m=capturedModel(),{available,selected}=videoChoices(m);const keys=available.map(x=>x[0]).filter(k=>selected.has(k));if(!keys.length)throw Error('다운로드할 파일을 선택하세요.');return keys.length===1?saveKind(keys[0],m):saveVideoSet(m,null,keys)}
-async function saveVideoSet(m,retryRecord=null,keys=['video','audio','image']){m=m||capturedModel();if(!keys.length||keys.some(k=>!['video','audio','image'].includes(k)))throw Error('파일을 선택하세요.');const chosen=keys.length===1&&!retryRecord?destination(mediaFile(m,keys[0]).name):batchDestination(mediaFile(m,'video').name);return saveBatch(m,'all3',keys,chosen,retryRecord,entry=>mediaFile(m,entry.key),null,keys.length<3)}
-function visibleFileStem(code){return 'IG_'+safe(code)+'_screen'}
-async function saveVisible(){
- const v=visibleMedia();if(!v)throw Error('현재 화면의 직접 저장 가능한 미디어 주소가 없습니다');
- const slot=routeId()?.code===v.code?carouselUrlSlot():null,hash=zipCrc32(new TextEncoder().encode(v.url.split('?')[0])).toString(16);const stem=visibleFileStem(v.code)+'_'+(slot?String(slot).padStart(2,'0'):hash);
- return saveOne(v,null,'visible',{name:stem+'.'+(v.video?'mp4':ext('',v.url)),label:v.video?'영상':'사진',async get(){
-  const {blob}=await fetchMedia(v.url);return {blob,name:stem+'.'+await verifiedSuffix(blob,v.video),note:'원본 품질 미확인'};
- }},'화면 파일 확인 중','화면 미디어 저장 실패');
+async function saveKind(k,m=capturedModel(),d){return saveOne(m||capturedModel(),d,k,mediaFile(m||capturedModel(),k))}
+function slideFingerprint(c){const id=c?.pk||c?.id||mediaIdentity(c),u=isVideo(c)?videoUrl(c):imageUrl(c);return id?'id:'+id:u?'url:'+u.split(/[?#]/)[0]:''}
+function carouselIndexes(n,selection){const xs=selection==null?Array.from({length:n},(_,i)=>i):[...new Set(selection)];if(!xs.length||xs.some(i=>!Number.isInteger(i)||i<0||i>=n))throw Error('사진 선택 오류');return xs.sort((a,b)=>a-b)}
+async function carouselMedia(m,i){const c=m.children?.[i]||childItems(m.item)[i],id=slideFingerprint(c),get=x=>verifiedMedia({item:x,code:''},isVideo(x));if(!id)throw Error('항목 없음');try{return await get(c)}catch(e){if(m.screen||![401,403,404].includes(e.status))throw e;const x=(await resolve(m.code,m.kind,true)).children[i];if(slideFingerprint(x)!==id)throw Error('사진 순서 변경');return get(x)}}
+async function saveCarousel(m,selection=null,onSaved,retry=null,chosen=null){
+ m=m||capturedModel();const children=m.children||childItems(m.item);if(children.length<expectedSlides(m))throw Error('전체 목록 미확인');
+ const keys=carouselIndexes(children.length,selection),stem=i=>base(m)+'_'+String(i+1).padStart(2,'0'),first=children[keys[0]],single=keys.length===1&&retry?.transport!=='archive';
+ return saveBatch(m,'carousel',keys,chosen||destination(stem(keys[0])+'.'+(isVideo(first)?'mp4':ext('',imageUrl(first))),!single),retry,e=>({async get(){if(selection!=null&&currentId()?.code!==m.code)throw abortError();const x=await carouselMedia(m,e.key);if(selection!=null&&currentId()?.code!==m.code)throw abortError();return {blob:x.blob,name:stem(e.key)+'.'+x.suffix}}}),onSaved,keys.length<children.length)
 }
-function openMediaUrl(url){if(!/^https:\/\//i.test(url||''))throw Error('직접 열 수 있는 미디어 주소가 없습니다');const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.click();notify('미디어 열기를 요청했습니다. 브라우저에서 확인하세요.')}
+function saveSelectedCarousel(){const m=pickerModel();return saveCarousel(m,[...albumSelection(m).indexes])}
+function saveSelectedVideo(){const m=capturedModel(),keys=[...videoChoices(m).selected];return keys.length===1?saveKind(keys[0],m):saveVideoSet(m,null,keys)}
+async function saveVideoSet(m,retry=null,keys=['video','audio','image']){m=m||capturedModel();if(!keys.length||keys.some(k=>!['video','audio','image'].includes(k)))throw Error('파일 선택 오류');return saveBatch(m,'all3',keys,destination(mediaFile(m,keys[0]).name,keys.length>1||!!retry),retry,e=>mediaFile(m,e.key),null,keys.length<3)}
+async function saveVisible(){const v=visibleMedia();if(!v)throw Error('현재 파일 주소 없음');const slot=routeId()?.code===v.code?carouselUrlSlot():null,stem='IG_'+safe(v.code)+'_screen_'+(slot||zipCrc32(new TextEncoder().encode(v.url.split('?')[0])).toString(16));return saveOne(v,null,'visible',{name:stem+'.'+(v.video?'mp4':ext('',v.url)),label:v.video?'영상':'사진',async get(){const {blob}=await fetchMedia(v.url);return {blob,name:stem+'.'+await verifiedSuffix(blob,v.video),note:'원본 품질 미확인'}}})}
+function openMediaUrl(url){if(!/^https:\/\//i.test(url||''))throw Error('파일 주소 없음');const a=document.createElement('a');Object.assign(a,{href:url,target:'_blank',rel:'noopener noreferrer'});a.click()}
 function openVisible(){openMediaUrl(visibleMedia()?.url)}
-function openOriginal(){const {item,type}=capturedModel();openMediaUrl(type==='video'?videoUrl(item):imageUrl(item))}
+function openOriginal(){const m=capturedModel();openMediaUrl(m.type==='video'?videoUrl(m.item):imageUrl(m.item))}
 
 // 다운로드·파일 관리
 function setMode(v){saveMode=v;writeStorage(MODEKEY,v);renderSheet()}
