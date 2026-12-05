@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.4.5';
+const K='__RISAVE100',V='1.4.6';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -31,14 +31,14 @@ const zipCrcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i
 const [saveVideo,saveAudio,saveImage,savePhoto]=['video','audio','image','photo'].map(kind=>saveKind.bind(null,kind));
 
 // 공통 도구와 상태
-function readStorage(key){try{return localStorage.getItem(key)}catch{return null}}
-function writeStorage(key,value){try{localStorage.setItem(key,value);return true}catch(e){if(!storageWarning){storageWarning=true;queueMicrotask(()=>notify('저장공간에 기록하지 못했습니다. 데이터 내보내기를 사용하세요.'))}return false}}
-function abortError(message='작업 취소'){return new DOMException(message,'AbortError')}
+function readStorage(k){try{return localStorage.getItem(k)}catch{return null}}
+function writeStorage(k,v){try{localStorage.setItem(k,v);return true}catch{if(!storageWarning){storageWarning=true;queueMicrotask(()=>notify('기록 저장 실패 · 내보내기를 이용하세요.'))}return false}}
+function abortError(msg='작업 취소'){return new DOMException(msg,'AbortError')}
 function live(){if(destroyed)throw abortError()}
 function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);if(!destroyed)fn()},ms);timers.add(id);return id}
 function every(fn,ms){const id=setInterval(()=>{if(!destroyed)fn()},ms);intervals.add(id);return id}
 function ownNode(node){const el=node?.nodeType===1?node:node?.parentElement;return !!el?.closest?.('[data-ri-owned],.ri98-card-ui,#ri98-style,#__ri_update_btn')}
-function readJson(k,f){try{const x=JSON.parse(readStorage(k)||'');return x&&typeof x==='object'&&!Array.isArray(x)?x:f}catch{return f}}
+function readJson(k,f){try{const x=JSON.parse(readStorage(k));return x&&typeof x==='object'&&!Array.isArray(x)?x:f}catch{return f}}
 
 // 게시물 인식 및 화면 탐색
 function parseHref(h){try{const u=new URL(h,location.origin),m=u.pathname.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)\/?$/i);return /(^|\.)instagram\.com$/i.test(u.hostname)&&m?{kind:/^reels?$/i.test(m[1])?'reel':m[1].toLowerCase(),code:m[2]}:null}catch{return null}}
@@ -91,55 +91,39 @@ async function screenAlbumModel(id=currentId()){
 }
 
 // 원본 조회 및 미디어 메타데이터
-function freshModel(code){const m=cache.get(code);return m&&Date.now()-m.fetchedAt<CACHE_MS?m:null}
-function currentModel(id=currentId()){return id?.code&&current?.code===id.code?current:null}
-function capturedModel(){const m=currentModel();if(!m)throw Error('게시물을 확인하세요.');return m}
+function freshModel(code){const x=cache.get(code);return Date.now()-x?.fetchedAt<CACHE_MS?x:null}
+function currentModel(id=currentId()){return id?.code===current?.code?current:null}
+function capturedModel(){const x=currentModel();if(!x)throw Error('게시물 미확인');return x}
 function mediaIdentity(x){return String(x?.code||x?.shortcode||x?.short_code||'')}
-function usernameOf(i){return i?.user?.username||i?.owner?.username||i?.owner?.user?.username||i?.username||'unknown'}
-function childItems(i){return i?.carousel_media||i?.edge_sidecar_to_children?.edges?.map(x=>x.node).filter(Boolean)||i?.children||[]}
+function usernameOf(x){return x?.user?.username||x?.owner?.username||x?.owner?.user?.username||x?.username||'unknown'}
+function childItems(x){const a=x?.carousel_media||x?.edge_sidecar_to_children?.edges?.map(e=>e.node)||x?.children;return Array.isArray(a)?a.filter(Boolean):[]}
 function expectedSlides(m){return Math.max(0,...[m?.children?.length,childItems(m?.item).length,m?.item?.carousel_media_count,m?.item?.edge_sidecar_to_children?.count].map(Number).filter(Number.isSafeInteger))}
-function candidates(...lists){return lists.flatMap(x=>Array.isArray(x)?x:[]).map(x=>({url:x?.url||x?.src,width:x?.width||x?.config_width||0,height:x?.height||x?.config_height||0})).filter(x=>x.url).sort((a,b)=>b.width*b.height-a.width*a.height)}
-function videoVersions(i){return candidates(i?.video_versions,i?.video_resources)}
-function videoUrl(i){return videoVersions(i)[0]?.url||i?.video_url||''}
-function imageCandidates(i){return candidates(i?.image_versions2?.candidates,i?.display_resources,[{url:i?.display_url,...i?.dimensions}])}
-function imageUrl(i){return imageCandidates(i)[0]?.url||''}
-function explicitCover(i){return i?.cover_frame_url||i?.cover_url||i?.clips_metadata?.cover_frame_url||i?.clips_metadata?.cover_media?.image_versions2?.candidates?.[0]?.url||''}
-function isVideo(i){return !!(videoUrl(i)||i?.is_video||+i?.media_type===2||/video|clips|reel/i.test(i?.product_type||i?.__typename||''))}
-function mediaType(i){return childItems(i).length>1||+i?.media_type===8||/sidecar/i.test(i?.__typename||'')?'carousel':isVideo(i)?'video':'photo'}
-function dash(i){return i?.video_dash_manifest||i?.dash_info?.video_dash_manifest||''}
-function dashAudio(xml){try{return [...new DOMParser().parseFromString(xml,'application/xml').querySelectorAll('Representation')].filter(x=>/audio/i.test(x.getAttribute('mimeType')||x.closest('AdaptationSet')?.getAttribute('mimeType')||x.closest('AdaptationSet')?.getAttribute('contentType')||'')).sort((a,b)=>b.getAttribute('bandwidth')-a.getAttribute('bandwidth')).map(x=>x.querySelector('BaseURL')?.textContent.trim()).find(Boolean)||''}catch{return ''}}
-function* objectWalk(root,keys,depth,arrays=false){
- const q=[[root,0]],seen=new Set();for(let i=0;i<q.length&&i<30000;i++){const [x,d]=q[i];if(!x||typeof x!=='object'||seen.has(x)||d>depth)continue;seen.add(x);yield x;
- for(const v of keys?keys.map(k=>x[k]):Object.values(x)){if(Array.isArray(v)){if(arrays)for(const y of keys?v.slice(0,30):v)if(q.length<30000)q.push([y,d+1])}else if(v&&typeof v==='object'&&q.length<30000)q.push([v,d+1])}}
-}
-function findItem(j,code,keys=null){for(const x of objectWalk(j,keys,keys?5:100,true))if(mediaIdentity(x)===code&&(videoUrl(x)||imageUrl(x)||childItems(x).length))return x}
-function embeddedItem(code){let budget=2500000;for(const e of document.querySelectorAll('script[type="application/json"]')){const t=e.textContent;if(!t||t.length>budget||!t.includes('"'+code+'"'))continue;budget-=t.length;try{const x=findItem(JSON.parse(t),code);if(x)return x}catch{}}}
-async function request(url,opt,read,ms=20000){
- live();const c=new AbortController(),t=setTimeout(()=>c.abort(new DOMException('시간 초과','TimeoutError')),ms);controllers.add(c);
- try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});const x=await read(r);live();return x}finally{clearTimeout(t);controllers.delete(c)}
-}
+function candidates(...xs){return xs.flatMap(x=>Array.isArray(x)?x:[]).map(x=>({url:x?.url||x?.src,area:(x?.width||x?.config_width||0)*(x?.height||x?.config_height||0)})).filter(x=>x.url).sort((a,b)=>b.area-a.area)}
+function videoVersions(x){return candidates(x?.video_versions,x?.video_resources)}
+function videoUrl(x){return videoVersions(x)[0]?.url||x?.video_url||''}
+function imageCandidates(x){return candidates(x?.image_versions2?.candidates,x?.display_resources,[{url:x?.display_url,...x?.dimensions}])}
+function imageUrl(x){return imageCandidates(x)[0]?.url||''}
+function explicitCover(x){return x?.cover_frame_url||x?.cover_url||x?.clips_metadata?.cover_frame_url||x?.clips_metadata?.cover_media?.image_versions2?.candidates?.[0]?.url||''}
+function isVideo(x){return !!(videoUrl(x)||x?.is_video||+x?.media_type===2||/video|clips|reel/i.test(x?.product_type||x?.__typename||''))}
+function mediaType(x){return childItems(x).length>1||+x?.media_type===8||/sidecar/i.test(x?.__typename||'')?'carousel':isVideo(x)?'video':'photo'}
+function dash(x){return x?.video_dash_manifest||x?.dash_info?.video_dash_manifest||''}
+function dashAudio(xml){try{return [...new DOMParser().parseFromString(xml,'application/xml').querySelectorAll('Representation')].filter(x=>/audio/i.test(x.getAttribute('mimeType')||x.closest('AdaptationSet')?.getAttribute('mimeType')||x.closest('AdaptationSet')?.getAttribute('contentType'))).sort((a,b)=>b.getAttribute('bandwidth')-a.getAttribute('bandwidth')).map(x=>x.querySelector('BaseURL')?.textContent.trim()).find(Boolean)||''}catch{return ''}}
+function* objectWalk(x,keys,depth,arrays=false){const q=[[x,0]],seen=new Set();for(let i=0;i<q.length&&i<30000;i++){const [v,d]=q[i];if(!v||typeof v!=='object'||seen.has(v)||d>depth)continue;seen.add(v);yield v;for(const y of keys?keys.map(k=>v[k]):Object.values(v))if(y&&typeof y==='object'&&(!Array.isArray(y)||arrays)&&q.length<30000)q.push([y,d+1]);if(arrays&&Array.isArray(v))for(const y of v.slice(0,keys?30:30000))if(q.length<30000)q.push([y,d])}}
+function findItem(j,code){for(const x of objectWalk(j,null,100,true))if(mediaIdentity(x)===code&&(videoUrl(x)||imageUrl(x)||childItems(x).length))return x}
+async function request(url,opt,read,ms){live();const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);controllers.add(c);try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});const x=await read(r);live();return x}finally{clearTimeout(t);controllers.delete(c)}}
 let apiChain=Promise.resolve();
-function sameOriginJson(url){
- const task=apiChain.catch(()=>{}).then(async()=>{live();if(Date.now()<apiBlockedUntil)throw Object.assign(Error('요청 제한'),{status:429});
- const app=[...document.querySelectorAll('script[type="application/json"]')].map(x=>x.textContent.match(/"APP_ID":"?(\d+)"?/i)?.[1]).find(Boolean)||'936619743392459';
- try{return await request(url,{credentials:'include',cache:'no-store',headers:{'X-IG-App-ID':app,Accept:'application/json'}},r=>r.json())}catch(e){if(e.status===429){apiBlockedUntil=Date.now()+120000;queue.length=0;pending.clear()}throw e}});
- apiChain=task;return task
-}
+function sameOriginJson(url){return apiChain=apiChain.catch(()=>{}).then(async()=>{if(Date.now()<apiBlockedUntil)throw Object.assign(Error('요청 제한'),{status:429});try{return await request(url,{credentials:'include',headers:{'X-IG-App-ID':'936619743392459',Accept:'application/json'}},r=>r.json(),20000)}catch(e){if(e.status===429){apiBlockedUntil=Date.now()+120000;queue.length=0;pending.clear()}throw e}})}
 async function resolve(code,kind='p',force=false){
- live();if(!/^[\w-]+$/.test(code||''))throw Error('게시물 주소 오류');
- const cached=freshModel(code),f=failures.get(code);if(!force&&cached)return cached;if(inFlight.has(code))return inFlight.get(code);if(!force&&f&&Date.now()-f.at<RETRY_MS)throw f.error;
- const task=(async()=>{
- let item=force&&cached?null:embeddedItem(code),last,embedded=!!item;
- const vars=encodeURIComponent(JSON.stringify({shortcode:code})),urls=['/graphql/query/?query_id=9496392173716084&variables='+vars,'/graphql/query/?query_hash=2c4c2e343a8f64c625ba02b2aa12c7f8&variables='+vars,'/'+(kind==='reel'?'reel':'p')+'/'+code+'/?__a=1&__d=dis'];
- for(const u of urls){if(item)break;try{item=findItem(await sameOriginJson(u),code,['data','graphql','xdt_api__v1__media__shortcode__web_info','xdt_shortcode_media','shortcode_media','items','node','media'])}catch(e){if(e.name==='AbortError'||destroyed)throw e;last=e;if([401,403,429].includes(e.status))break}}
- live();if(!item)throw last||Error('원본 정보 없음');
- const m={code,kind,item,username:usernameOf(item),type:mediaType(item),children:childItems(item),fetchedAt:Date.now()};cache.set(code,m);failures.delete(code);
- const r=metricFromItem(item,code,kind);if(embedded){r.source='embedded';delete r.apiAt}persistMetric(r);captureCaption(m);refreshVisibleMetrics(code);return m
- })();inFlight.set(code,task);try{return await task}catch(error){if(!destroyed&&error.name!=='AbortError')failures.set(code,{error,at:Date.now()});throw error}finally{inFlight.delete(code)}
+ live();if(!/^[\w-]+$/.test(code))throw Error('주소 오류');const cached=freshModel(code),f=failures.get(code);if(!force&&cached)return cached;if(inFlight.has(code))return inFlight.get(code);if(!force&&f&&Date.now()-f.at<RETRY_MS)throw f.error;
+ const task=(async()=>{let item,last,budget=2500000;if(!force||!cached)for(const e of document.querySelectorAll('script[type="application/json"]')){const t=e.textContent;if(t.length>budget||!t.includes('"'+code+'"'))continue;budget-=t.length;try{item=findItem(JSON.parse(t),code);if(item)break}catch{}}
+ const embedded=!!item,v=encodeURIComponent(JSON.stringify({shortcode:code}));
+ for(const u of ['/graphql/query/?query_id=9496392173716084&variables='+v,'/graphql/query/?query_hash=2c4c2e343a8f64c625ba02b2aa12c7f8&variables='+v,'/'+(kind==='reel'?'reel':'p')+'/'+code+'/?__a=1&__d=dis']){if(item)break;try{item=findItem(await sameOriginJson(u),code)}catch(e){if(e.name==='AbortError')throw e;last=e;if([401,403,429].includes(e.status))break}}
+ live();if(!item)throw last||Error('원본 정보 없음');const m={code,kind,item,username:usernameOf(item),type:mediaType(item),children:childItems(item),fetchedAt:Date.now()};cache.set(code,m);failures.delete(code);const r=metricFromItem(item,code,kind);if(embedded){r.source='embedded';delete r.apiAt}persistMetric(r);captureCaption(m);refreshVisibleMetrics(code);return m})();
+ inFlight.set(code,task);try{return await task}catch(error){if(error.name!=='AbortError'&&!destroyed)failures.set(code,{error,at:Date.now()});throw error}finally{inFlight.delete(code)}
 }
-async function resolveCurrent(force=false){const id=currentId(),epoch=++scanEpoch;if(!id?.code)throw Error('게시물 없음');const m=await resolve(id.code,id.kind,force);live();if(epoch!==scanEpoch||currentId()?.code!==id.code)throw abortError();current=m;renderSheet();return m}
-async function fetchMedia(url){const u=new URL(url,location.href);if(!url||u.protocol!=='https:')throw Error('미디어 주소 없음');return request(u.href,{credentials:'omit',mode:'cors'},async r=>{if(+r.headers.get('content-length')>PREPARED_LIMIT)throw Error('256MB 초과');const blob=await r.blob();if(!blob.size||blob.size>PREPARED_LIMIT)throw Error('파일 크기 오류');return {blob,type:blob.type,url}},60000)}
-function queueResolve(id,priority=false){if(destroyed||document.hidden||!id?.code||!autoLookup||Date.now()<apiBlockedUntil||freshModel(id.code)||pending.has(id.code)||inFlight.has(id.code)||Date.now()-(failures.get(id.code)?.at||0)<RETRY_MS||Date.now()-(metricStore[id.code]?.apiAt||0)<CACHE_MS||queue.length>=40)return;pending.add(id.code);priority?queue.unshift(id):queue.push(id);pump()}
+async function resolveCurrent(force=false){const id=currentId(),n=++scanEpoch;if(!id?.code)throw Error('게시물 없음');const m=await resolve(id.code,id.kind,force);if(n!==scanEpoch||currentId()?.code!==id.code)throw abortError();current=m;renderSheet();return m}
+async function fetchMedia(url){if(!url||!/^https:\/\//i.test(url))throw Error('미디어 주소 오류');return request(url,{credentials:'omit',mode:'cors'},async r=>{if(+r.headers.get('content-length')>PREPARED_LIMIT)throw Error('파일 용량 초과');const blob=await r.blob();if(!blob.size||blob.size>PREPARED_LIMIT)throw Error('파일 크기 오류');return {blob,type:blob.type,url}},60000)}
+function queueResolve(id,priority=false){if(!autoLookup||destroyed||document.hidden||!id?.code||freshModel(id.code)||pending.has(id.code)||inFlight.has(id.code)||Date.now()-(failures.get(id.code)?.at||0)<RETRY_MS||queue.length>=40)return;pending.add(id.code);priority?queue.unshift(id):queue.push(id);pump()}
 function pump(){if(destroyed||document.hidden||!autoLookup||saveScope||workers||!queue.length||Date.now()<apiBlockedUntil)return;const id=queue.shift();workers++;resolve(id.code,id.kind).catch(()=>{}).finally(()=>{pending.delete(id.code);workers--;pump()})}
 
 // 게시물 통계
