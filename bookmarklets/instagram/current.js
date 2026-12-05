@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.5.3';
+const K='__RISAVE100',V='1.5.4';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -20,7 +20,7 @@ const researchStore=readJson('riResearchV1',{}),researchBusy=new Set();
 const SAVE_HISTORY_KEY='riSaveHistoryV1',saveHistory=readJson(SAVE_HISTORY_KEY,{}),PREPARED_LIMIT=256*1024*1024;
 const MULTI_KEY='riMultiDownload';let multiDownload=readStorage(MULTI_KEY)==='individual'?'individual':'zip';
 let workers=0,surfaceFrame=null,renderTarget;
-const activity={kind:'',state:'idle',message:'',detail:''};
+const activity={state:'idle'};
 const safe=s=>String(s||'x').replace(/[^\w-]/g,'_').slice(0,40);
 const POST_LINKS='a[href*="/reel/"],a[href*="/reels/"],a[href*="/p/"],a[href*="/tv/"]';
 const metricDefs=[['views','조회'],['likes','좋아요'],['comments','댓글'],['reposts','재게시'],['shares','공유'],['er','반응률'],['growth','24시간 변화'],['multiple','기존 게시물 대비'],['date','게시일']];
@@ -46,7 +46,7 @@ function surfaceSignature(id=currentId()){return routeSignature()+'|'+(id?.code|
 function pinnedId(){if(locked?.anchor&&(locked.path!==routeSignature()||!locked.anchor.isConnected||parseHref(locked.anchor.href)?.code!==locked.id.code))locked=null;return locked?.anchor?locked.id:null}
 const reelStream=()=>/^\/reels\/?$/i.test(location.pathname);
 function reelView(){return routeId()?.kind==='reel'||reelStream()}
-function targetId(){return pinnedId()||routeId()||(surfaceFrame?surfaceFrame.id:reelStream()?streamReelId():nearest(feedItems())||nearest(gridAnchors()))}
+function targetId(){return pinnedId()||routeId()||(surfaceFrame||readSurfaceFrame()).id}
 function currentId(){if(renderTarget!==undefined)return renderTarget;if(locked&&locked.path!==routeSignature())locked=null;pinnedId();return locked?.id||targetId()}
 function uniqueIds(xs){return [...new Map(xs.map(x=>parseHref(x.href)).filter(Boolean).map(x=>[x.code,x])).values()]}
 function feedPostId(a,media){const links=[...a.querySelectorAll(POST_LINKS)],timed=uniqueIds(links.filter(x=>x.querySelector('time[datetime]')));if(timed.length)return timed.length===1?timed[0]:null;const ids=uniqueIds(links),bound=parseHref(media?.closest('a[href]')?.href);return bound&&ids.some(x=>x.code===bound.code)?bound:ids.length===1?ids[0]:null}
@@ -57,7 +57,7 @@ function nearest(xs){return xs.map(x=>({id:x.id,r:(x.a||x.article).getBoundingCl
 function visibleArea(e,stop){const r=e.getBoundingClientRect();let l=Math.max(0,r.left),t=Math.max(0,r.top),w=Math.min(innerWidth,r.right),h=Math.min(innerHeight,r.bottom);for(let p=e.parentElement;p;p=p.parentElement){const c=getComputedStyle(p),b=p.getBoundingClientRect();if(c.visibility==='hidden'||c.display==='none'||+c.opacity===0)return 0;if(/hidden|auto|scroll|clip/.test(c.overflowX)){l=Math.max(l,b.left);w=Math.min(w,b.right)}if(/hidden|auto|scroll|clip/.test(c.overflowY)){t=Math.max(t,b.top);h=Math.min(h,b.bottom)}if(p===stop)break}return Math.max(0,w-l)*Math.max(0,h-t)}
 function currentReelRoot(){const stream=reelStream(),xs=[...document.querySelectorAll('video')].filter(x=>{const r=x.getBoundingClientRect();return !ownNode(x)&&r.width>=150&&r.height>=200&&visibleArea(x)>=r.width*r.height*.35&&(!stream||r.top<=innerHeight/2&&r.bottom>=innerHeight/2)});if(!xs.length||stream&&xs.length!==1)return null;const v=xs.sort((a,b)=>visibleArea(b)-visibleArea(a))[0];for(let p=v.parentElement,i=0;p&&i<6&&p.querySelectorAll('video').length===1;p=p.parentElement,i++)if(stream?uniqueIds([...p.querySelectorAll(POST_LINKS)]).some(x=>x.kind==='reel'):p.querySelectorAll('button,[role="button"]').length>=3)return p;return v.parentElement}
 function streamReelId(root=currentReelRoot()){const ids=root?uniqueIds([...root.querySelectorAll(POST_LINKS)]).filter(x=>x.kind==='reel'):[];return ids.length===1?ids[0]:null}
-function readSurfaceFrame(grids,feeds){const route=routeId(),root=reelView()?currentReelRoot():null;return {id:pinnedId()||route||(reelStream()?streamReelId(root):nearest(feeds)||nearest(grids)),reelRoot:root,feeds}}
+function readSurfaceFrame(grids=gridAnchors(),feeds=feedItems()){const route=routeId(),root=reelView()?currentReelRoot():null;return {id:pinnedId()||route||(reelStream()?streamReelId(root):nearest(feeds)||nearest(grids)),reelRoot:root,feeds}}
 function targetRoot(id=currentId()){
  if(!id?.code||pinnedId()?.code===id.code)return null;const route=routeId(),feed=(surfaceFrame?.feeds||feedItems()).find(x=>x.id.code===id.code);if(feed)return feed.article;
  if(id.kind==='reel'){const root=surfaceFrame?.reelRoot||currentReelRoot();if(route?.code===id.code||streamReelId(root)?.code===id.code)return root}
@@ -67,8 +67,7 @@ function screenSnapshot(id=currentId(),force=false,root=targetRoot(id)){if(root&
 function screenMediaUrl(raw){try{const u=new URL(raw,location.href);return raw&&u.protocol==='https:'&&/(^|\.)(cdninstagram\.com|instagram\.com|fbcdn\.net)$/i.test(u.hostname)&&u.href!==location.href&&!parseHref(u.href)?u.href:''}catch{return ''}}
 function visibleMedia(id=currentId(),scope=null){
  if(!id?.code||pinnedId())return null;const root=scope||targetRoot(id);if(!root)return null;
- const xs=[...root.querySelectorAll('video,img')].flatMap(node=>{const r=node.getBoundingClientRect(),area=visibleArea(node,root),link=parseHref(node.closest('a[href]')?.href),video=node.tagName==='VIDEO',url=screenMediaUrl(node.currentSrc||node.src);
- return !ownNode(node)&&(!link||link.code===id.code)&&r.width>=180&&r.height>=120&&area>=Math.max(14000,r.width*r.height*.4)&&url&&(video||node.naturalWidth)?[{node,area,video,url,code:id.code}]:[]}).sort((a,b)=>b.area-a.area);
+ const xs=[...root.querySelectorAll('video,img')].flatMap(node=>{const r=node.getBoundingClientRect(),video=node.tagName==='VIDEO';if(ownNode(node)||r.width<180||r.height<120||!video&&!node.naturalWidth)return [];const link=parseHref(node.closest('a[href]')?.href),url=screenMediaUrl(node.currentSrc||node.src);if(!url||link&&link.code!==id.code)return [];const area=visibleArea(node,root);return area>=Math.max(14000,r.width*r.height*.4)?[{node,area,video,url,code:id.code}]:[]}).sort((a,b)=>b.area-a.area);
  const x=xs[0];return x&&!(!x.video&&xs.some(y=>y.video&&y.area>x.area*.6))?x:null
 }
 function carouselUrlSlot(){const n=+new URLSearchParams(location.search).get('img_index');return Number.isInteger(n)&&n>0?n:null}
@@ -227,7 +226,7 @@ async function runResearch(kind,selection=null){
  try{for(const [n,i] of indexes.entries()){
  live();researchActivity(m.code,kind,'running',(n+1)+'/'+indexes.length+'개 인식 중');
  const x=multi?m.children[i]:item,video=isVideo(x),url=kind==='stt'?(dashAudio(dash(x))||videoUrl(x)):video?videoUrl(x):imageUrl(x);
- try{const blob=multi&&!video?(await verifiedImage({item:x,code:''})).blob:(await fetchMedia(url)).blob;if(multi&&video&&!(await inspectMp4(blob)).video)throw Error('영상 트랙 없음');const r=await session.recognize(blob,video?'video':'photo');live();if(multi)mergeOcr(m,i,r);else{if(m.screen){r.coverage='현재 화면 파일 · 원본 미확인';r.source+='-screen'}record(m.code)[kind]=r;saveResearch()}}catch(e){if(e.name==='AbortError'||!multi)throw e;mergeOcr(m,i,null,e.message);failed++}
+ try{const blob=multi&&!video?(await verifiedMedia({item:x,code:''})).blob:(await fetchMedia(url)).blob;if(multi&&video&&!(await inspectMp4(blob)).video)throw Error('영상 트랙 없음');const r=await session.recognize(blob,video?'video':'photo');live();if(multi)mergeOcr(m,i,r);else{if(m.screen){r.coverage='현재 화면 파일 · 원본 미확인';r.source+='-screen'}record(m.code)[kind]=r;saveResearch()}}catch(e){if(e.name==='AbortError'||!multi)throw e;mergeOcr(m,i,null,e.message);failed++}
  }researchActivity(m.code,kind,failed?'error':'success',(indexes.length-failed)+'개 인식 완료'+(failed?' · '+failed+'개 실패':''))}
  catch(e){researchActivity(m.code,kind,e.name==='AbortError'?'idle':'error','인식 중단',e.message);if(e.name!=='AbortError')throw e}finally{session.dispose();researchBusy.delete(key);renderSheet()}
 }
@@ -254,7 +253,6 @@ async function verifiedMedia(m,video=false,cover=false,index=null){
  if(pass||!expired||!m.code||m.screen)break;m=await resolve(m.code,m.kind,true)
  }throw last
 }
-function verifiedImage(m){return verifiedMedia(m)}
 
 function base(m){return 'IG_'+safe(m?.code)+(m?.screen?'_screen':'')}
 function ext(type,url=''){return /png|webp|avif/i.exec(type||url.match(/\.(png|webp|avif)(?:[?#]|$)/i)?.[1]||'')?.[0].toLowerCase()||'jpg'}
@@ -303,12 +301,12 @@ async function destination(name,multiple=false){
  const h=dirHandle;try{if(!h||h.queryPermission&&await h.queryPermission({mode:'readwrite'})!=='granted'&&await h.requestPermission({mode:'readwrite'})!=='granted'||h!==dirHandle)throw Error('폴더 연결 필요');return {kind:'folder',handle:h}}catch(error){if(error.name==='AbortError')throw error;return {kind:'folder',error}}
 }
 function preparedFiles(code,held=false){return [...preparedDownloads].filter(([,x])=>x.code===code&&(!held||x.folderRetry))}
-function preparedCodes(){return [...new Set([...folderIssues.keys(),...[...preparedDownloads.values()].map(x=>x.code)])]}
+function preparedCodes(){return [...new Set([...folderIssues.keys(),...Array.from(preparedDownloads.values(),x=>x.code)])]}
 function removePrepared(name){const x=preparedDownloads.get(name);if(!x)return;preparedDownloads.delete(name);URL.revokeObjectURL(x.url);for(const [n,y] of preparedDownloads)if(y.names?.includes(name))removePrepared(n)}
-function clearPreparedDownloads(code){for(const [n,x] of preparedDownloads)if(!code||x.code===code)removePrepared(n);for(const k of folderIssues.keys())if(!code||k===code)folderIssues.delete(k)}
+function clearPreparedDownloads(code){for(const [n,x] of preparedDownloads)if(!code||x.code===code)removePrepared(n);if(code)folderIssues.delete(code);else folderIssues.clear()}
 function cacheFile(blob,name,code,folderRetry=false,awaiting=false){
  const old=preparedDownloads.get(name);if(old&&old.code!==code)return;
- const size=()=>blob.size-(preparedDownloads.get(name)?.blob.size||0)+[...preparedDownloads.values()].reduce((n,x)=>n+x.blob.size,0);
+ const size=()=>blob.size-(preparedDownloads.get(name)?.blob.size||0)+Array.from(preparedDownloads.values()).reduce((n,x)=>n+x.blob.size,0);
  for(const [n,x] of preparedDownloads)if(size()>PREPARED_LIMIT&&x.code!==code&&!x.folderRetry&&!x.awaiting)removePrepared(n);
  if(size()>PREPARED_LIMIT)return;removePrepared(name);const x={blob,code,url:URL.createObjectURL(blob),folderRetry,awaiting};preparedDownloads.set(name,x);return x
 }
@@ -395,7 +393,7 @@ function h(tag,...xs){const e=document.createElement(tag);e.append(...xs.flat(In
 const box=(c,...xs)=>Object.assign(h('div',xs),{className:c}),row=(...xs)=>box('row',xs),p=x=>h('p',x??'');
 async function act(f){try{await f()}catch(e){if(e.name!=='AbortError')notify(e.message)}finally{renderSheet()}}
 function btn(t,f,d=false,on=null){const b=h('button',t);b.type='button';b.disabled=!!d;b.onclick=e=>{e.preventDefault();e.stopPropagation();act(f)};if(on!=null)b.setAttribute('aria-pressed',on);return b}
-const dl=(t,f,d)=>btn(t,()=>withSave(f),d||saveScope);
+const dl=(t,f,d,code)=>btn(t,()=>withSave(f,code),d||saveScope);
 function fold(t,f,key=t){const e=h('details',h('summary',t),h('div'));e.dataset.key=key;e.ontoggle=()=>{if(e.open&&!e.lastChild.hasChildNodes())e.lastChild.append(f())};return e}
 const toggle=(s,k)=>s.has(k)?s.delete(k):s.add(k);
 function fullCarousel(m){return m?.type==='carousel'&&m.children?.length>1&&m.children.length===expectedSlides(m)}
@@ -414,35 +412,37 @@ function album(m,ocr=false){
 }
 const status=x=>x&&x.state!=='idle'?Object.assign(p([x.message,x.detail].filter(Boolean).join('\n')),{className:'status'}):null;
 function recovery(code=currentId()?.code){
- if(saveScope||!code)return null;const r=batchRecords.get(code),n=r?pendingBatchItems(r).length:0,files=preparedFiles(code);
- const links=()=>h('div',files.map(([name,x])=>{const a=Object.assign(h('a',name),{href:x.url,download:name});a.onclick=e=>{if(preparedDownloads.get(name)!==x){e.preventDefault();return}markPreparedRequested(name,x,'직접 다운로드')};return a}));
- return h('div',folderIssues.has(code)?row(btn('폴더 복구',()=>withSave(()=>repairFolder(code),code),!window.showDirectoryPicker),btn('기본 다운로드',()=>{setMode('default');folderIssues.delete(code)})):null,n&&code===currentId()?.code?dl(n+'개 재시도',retryBatch):null,files.length?files.some(([,x])=>x.awaiting||x.folderRetry)?links():fold('다시 다운로드',links):null)
+ if(saveScope||!code)return;
+ const files=preparedFiles(code),r=batchRecords.get(code),n=r&&pendingBatchItems(r).length;
+ const links=()=>h('div',files.map(([name,x])=>{const a=Object.assign(h('a',name),{href:x.url,download:name});a.onclick=e=>{if(preparedDownloads.get(name)!==x)e.preventDefault();else markPreparedRequested(name,x,'직접 다운로드')};return a}));
+ return h('div',folderIssues.has(code)?row(dl('폴더 복구',()=>repairFolder(code),!window.showDirectoryPicker,code),btn('기본 다운로드',()=>{setMode('default');folderIssues.delete(code)})):null,n&&code===currentId()?.code?dl(n+'개 재시도',retryBatch):null,files.length?files.some(([,x])=>x.awaiting||x.folderRetry)?links():fold('다시 다운로드',links):null)
 }
+async function checkAlbum(){const id=currentId();return saveTask('carousel','목록 확인',async()=>{const m=await screenAlbumModel(id);if(!sheet.hidden&&currentId()?.code===id.code)screenAlbum=m;activityClear()})}
 function media(){
- const m=pickerModel(),v=visibleMedia();let body,foot;
+ const m=pickerModel(),v=visibleMedia(),fallback=v?dl('현재 '+(v.video?'영상':'사진')+' 다운로드',saveVisible):null;let body,foot;
  if(fullCarousel(m))[body,foot]=album(m);
  else if(m?.type==='video'){const {available,selected}=videoChoices(m);body=row(available.map(([k,t])=>btn(t,()=>toggle(selected,k),saveScope,selected.has(k))));foot=dl(selected.size+'개 다운로드',saveSelectedVideo,!selected.size)}
  else if(m?.type==='photo')foot=dl('사진 다운로드',savePhoto);
- else if(v){foot=dl('현재 '+(v.video?'영상':'사진')+' 다운로드',saveVisible);if(nativeCarousel(v))body=dl('사진·영상 목록 확인',async()=>{const id=currentId();activitySet('carousel','running','목록 확인 중');const next=await screenAlbumModel(id);if(!sheet.hidden&&currentId()?.code===id.code)screenAlbum=next;activityClear()})}
+ else if(v){foot=fallback;if(nativeCarousel(v))body=dl('사진·영상 목록 확인',checkAlbum)}
  else foot=btn(pinnedId()?'게시물 열기':'다시 확인',()=>{const id=pinnedId();return id?location.assign('/'+id.kind+'/'+id.code+'/'):resolveCurrent(true)},!currentId());
- return [h('div',m?.screen||!m&&v?p('원본 여부 미확인'):null,body,status(activity),activity.state==='error'?row(v&&m?dl('현재 파일 다운로드',saveVisible):null,v||m&&!fullCarousel(m)?btn('파일 열기',v?openVisible:openOriginal):null):null,recovery()),foot]
+ const error=activity.state==='error'?row(foot===fallback?null:fallback,v||m&&!fullCarousel(m)?btn('파일 열기',v?openVisible:openOriginal):null):null;
+ return [h('div',m?.screen||!m&&v?p('원본 여부 미확인'):null,body,status(activity),error,recovery()),foot]
 }
 function textPanel(){
- const r=researchRecord(),id=currentId(),m=researchTarget('ocr'),multi=fullCarousel(m),busy=k=>researchBusy.has(id?.code+':'+k),stt=researchMedia(researchTarget('stt'),'stt'),ocr=researchMedia(m,'ocr');
- const data=[
- ['caption','본문',r.caption,()=>{screenSnapshot(id,true);if(researchRecord().caption==null)notify('본문을 펼친 뒤 다시 시도하세요.')},'가져오기',true],
- ['comments','댓글 '+(r.comments?.rows?.length||'')+(r.comments?.hasMore||r.comments?.error?' (일부)':''),commentMaterial(r.comments),collectComments,'가져오기',true],
- ['ocr','이미지·영상 속 글자',r.ocr?.text,multi?openOcrPick:()=>runResearch('ocr'),multi?'선택':'추출',ocr],
- ['stt','영상 속 음성',r.stt?.text,()=>runResearch('stt'),'텍스트 변환',stt]];
- const hasText=data.some(x=>x[2]),failed=multi?ocrFailedIndexes(m):[];
- return h('div',data.filter(([k,,x,,,can])=>k!=='stt'||x||can).map(([k,t,x,f,l,can])=>h('section',row(t,btn(l,f,!id||busy(k)||!can),x?btn('복사',()=>copyPostMaterial(k)):null),status(infoActivities[k]),x?p(x.length>200?x.slice(0,200)+'…':x):null,x?.length>200?fold('전체 보기',()=>p(x),k):null)),failed.length?btn('글자 추출 재시도',()=>runResearch('ocr',failed),busy('ocr')):null,fold('결과 파일 불러오기',()=>row(['ocr','stt'].map((k,i)=>btn(['글자','음성'][i],()=>importResearch(k),!id||busy(k))))),row(btn('전체 복사',()=>copyPostMaterial('all'),!hasText),['txt','json'].map(k=>dl(k.toUpperCase(),()=>exportPostMaterial(k),!hasText))))
+ const r=researchRecord(),id=currentId(),m=researchTarget('ocr'),multi=fullCarousel(m),busy=k=>researchBusy.has(id?.code+':'+k);
+ const data=[['caption','본문','가져오기',r.caption,()=>{screenSnapshot(id,true);if(researchRecord().caption==null)notify('본문을 펼친 뒤 다시 시도하세요.')},true],
+ ['comments','댓글 '+(r.comments?.rows?.length||'')+(r.comments?.hasMore||r.comments?.error?' (일부)':''),'가져오기',commentMaterial(r.comments),collectComments,true],
+ ['ocr','이미지·영상 속 글자',multi?'선택':'추출',r.ocr?.text,multi?openOcrPick:()=>runResearch('ocr'),researchMedia(m,'ocr')],
+ ['stt','영상 속 음성','텍스트 변환',r.stt?.text,()=>runResearch('stt'),researchMedia(researchTarget('stt'),'stt')]];
+ const hasText=data.some(x=>x[3]),failed=multi?ocrFailedIndexes(m):[];
+ return h('div',data.filter(([k,,,x,,can])=>k!=='stt'||x||can).map(([k,t,l,x,f,can])=>h('section',row(t,btn(l,f,!id||busy(k)||!can),x?btn('복사',()=>copyPostMaterial(k)):null),status(infoActivities[k]),x?p(x.slice(0,200)+(x.length>200?'…':'')):null,x?.length>200?fold('전체 보기',()=>p(x),k):null)),failed.length?btn('글자 추출 재시도',()=>runResearch('ocr',failed),busy('ocr')):null,fold('결과 파일 불러오기',()=>row(['ocr','stt'].map((k,i)=>btn(['글자','음성'][i],()=>importResearch(k),!id||busy(k))))),row(btn('전체 복사',()=>copyPostMaterial('all'),!hasText),['txt','json'].map(k=>dl(k.toUpperCase(),()=>exportPostMaterial(k),!hasText))))
 }
 function metrics(rec){if(!rec)return '';const v=metricValues(rec);return metricDefs.filter(([k])=>v[k]).map(([k,t])=>t+' '+v[k]).join(' · ')}
 function info(){const rec=currentRecord();return h('div',p(currentModel()?.username||rec?.username),p(metrics(rec)||'확인된 지표 없음'),fold('통계 출처·계산 기준',()=>p(metricDefs.slice(0,5).filter(([k])=>scalarNum(rec?.[k])!==undefined).map(([k,t])=>t+' · '+(rec.sources?.[k]?.source||'미확인')+' · '+(rec.sources?.[k]?.at?new Date(rec.sources[k].at).toLocaleString():'')).join('\n')+'\n반응률: (좋아요+댓글+재게시)/조회수×100\n24시간 변화 및 기존 게시물 비교: 기록 기준')),row(btn('새로고침',()=>{screenSnapshot(currentId(),true);return resolveCurrent(true)},!currentId()),btn('링크 복사',()=>copyPostMaterial('source'),!currentId())),status(infoActivities.resolve))}
 function settings(){
  const option=(t,v,xs,f)=>row(t,xs.map(([k,l,d])=>btn(l,()=>f(k),d||saveScope,k===v)));
  const pref=(t,k,v,f)=>btn(t+(v?' 켜짐':' 꺼짐'),()=>{f(!v);writeStorage(k,v?'off':'on');scheduleEnsure()});
- return h('div',option('저장 위치',saveMode,[['default','브라우저'],['folder',dirHandle?.name||'폴더',!window.showDirectoryPicker],['prompt','매번 선택',!window.showSaveFilePicker]],changeSaveMode),option('여러 파일',multiDownload,[['zip','ZIP'],['individual','개별']],setMultiDownload),row(pref('통계','riOverlay',overlay,v=>overlay=v),pref('자동 확인','riAutoLookup',autoLookup,v=>autoLookup=v)),fold('임시 파일',()=>h('div',preparedCodes().map(c=>h('section',c,recovery(c),btn('비우기',()=>{if(confirm('임시 파일을 비울까요?'))clearPreparedDownloads(c)},saveScope))))),fold('다운로드 기록',()=>p(Object.values(saveHistory).flatMap(x=>(x.files||[]).map(f=>f.name+' · '+(f.writtenAt?'저장 확인':'요청'))).join('\n'))),row(btn('JSON',()=>exportData('json')),btn('CSV',()=>exportData('csv')),btn('업데이트 '+V,()=>window.__RI_LOADER_REFRESH?.()),btn('종료',destroy)),storageWarning?p('기록 저장 실패'):null)
+ return h('div',option('저장 위치',saveMode,[['default','브라우저'],['folder',dirHandle?.name||'폴더',!window.showDirectoryPicker],['prompt','매번 선택',!window.showSaveFilePicker]],changeSaveMode),option('여러 파일',multiDownload,[['zip','ZIP'],['individual','개별']],setMultiDownload),row(pref('통계','riOverlay',overlay,v=>overlay=v),pref('자동 확인','riAutoLookup',autoLookup,v=>autoLookup=v)),fold('임시 파일',()=>h('div',preparedCodes().map(c=>h('section',c,recovery(c),btn('비우기',()=>{if(confirm('임시 파일을 비울까요?'))clearPreparedDownloads(c)},saveScope))))),fold('다운로드 기록',()=>p(Object.values(saveHistory).flatMap(x=>(x.files||[]).map(f=>f.name+' · '+(f.writtenAt?'저장 확인':'다운로드 요청'))).join('\n'))),row(btn('JSON',()=>exportData('json')),btn('CSV',()=>exportData('csv')),btn('업데이트 '+V,()=>window.__RI_LOADER_REFRESH?.()),btn('종료',destroy)),storageWarning?p('기록 저장 실패'):null)
 }
 const tabs=[['media','미디어'],['content','텍스트'],['summary','정보']];
 let renderQueued=false;
@@ -461,7 +461,7 @@ function openSheet(target=null){if(saveScope)return;resetChoice();locked=null;co
 function closeSheet(){locked=null;resetChoice();sheet.hidden=true;launcher.hidden=false;if(!autoLookup)queue.length=0;scheduleEnsure()}
 function syncSurface(opening=false){
  const id=currentId(),sig=surfaceSignature(id);
- if(sig!==routeTick){routeTick=sig;surfaceGeneration++;scanEpoch++;resetChoice();for(const k in infoActivities)delete infoActivities[k];Object.assign(activity,{kind:'',state:'idle',message:'',detail:''});if(sheetView==='ocr-pick')sheetView=lastTab='content';opening=true}
+ if(sig!==routeTick){routeTick=sig;surfaceGeneration++;scanEpoch++;resetChoice();for(const k in infoActivities)delete infoActivities[k];activity.kind=activity.message=activity.detail='';activity.state='idle';if(sheetView==='ocr-pick')sheetView=lastTab='content';opening=true}
  if(!sheet.hidden){if(id){const m=freshModel(id.code);if(!m&&!inFlight.has(id.code)&&(opening||Date.now()-(failures.get(id.code)?.at||0)>=RETRY_MS))resolveCurrent().catch(e=>{if(e.name!=='AbortError')renderSheet()})}if(opening)renderSheet()}else if(autoLookup&&id)queueResolve(id,true)
 }
 function refreshVisibleMetrics(){renderSheet();scheduleEnsure()}
