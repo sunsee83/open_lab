@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.3.1';
+const K='__RISAVE100',V='1.3.2';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -13,7 +13,7 @@ const cache=new Map(),metricStore=readJson(DATAKEY,{}),queue=[],pending=new Set(
 const inFlight=new Map(),failures=new Map(),controllers=new Set(),timers=new Set(),intervals=new Set(),jobs=new Set(),apiTasks=[];
 const CACHE_MS=600000,RETRY_MS=30000;
 let accountMetricIndex=null;const nativeReadAt=new Map();
-let apiBlockedUntil=0;const preparedDownloads=new Map(),folderIssues=new Map();let dirRevision=0;let dirWrites=Promise.resolve();
+let apiBlockedUntil=0;const preparedDownloads=new Map(),folderIssues=new Map();let dirWrites=Promise.resolve();
 let slideSelection=null,ocrSelection=null,screenAlbum=null,videoSelection=null;
 let textFormat=readStorage('riTextFormat')==='json'?'json':'txt';
 let saveScope=null,surfaceGeneration=0;const infoActivities=Object.create(null),batchRecords=new Map();
@@ -632,87 +632,89 @@ function openMediaUrl(url){if(!/^https:\/\//i.test(url||''))throw Error('직접 
 function openVisible(){openMediaUrl(visibleMedia()?.url)}
 function openOriginal(){const {item,type}=capturedModel();openMediaUrl(type==='video'?videoUrl(item):imageUrl(item))}
 
-// 다운로드·임시 파일·폴더·ZIP
+// 다운로드·파일 관리
 function setMode(v){saveMode=v;writeStorage(MODEKEY,v);renderSheet()}
-function setMultiDownload(v){if(!saveScope&&['zip','individual'].includes(v)){multiDownload=v;writeStorage(MULTI_KEY,v);renderSheet()}}
-async function dirRecord(write=false,handle=null){
+function setMultiDownload(v){if(!saveScope){multiDownload=v;writeStorage(MULTI_KEY,v);renderSheet()}}
+async function dirRecord(h){
  const db=await new Promise((ok,no)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(STORE);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
- try{return await new Promise((ok,no)=>{const t=db.transaction(STORE,write?'readwrite':'readonly'),s=t.objectStore(STORE),q=write?s.put(handle,DIRKEY):s.get(DIRKEY);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{db.close()}
+ try{return await new Promise((ok,no)=>{const t=db.transaction(STORE,h?'readwrite':'readonly'),s=t.objectStore(STORE),q=h?s.put(h,DIRKEY):s.get(DIRKEY);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{db.close()}
 }
-async function restoreDir(){const n=dirRevision;try{const h=await dirRecord();if(!destroyed&&n===dirRevision){dirHandle=h;renderSheet()}}catch{}}
-async function chooseDir(){const h=await showDirectoryPicker({mode:'readwrite'});live();dirHandle=h;dirRevision++;setMode('folder');dirWrites=dirWrites.catch(()=>{}).then(()=>dirRecord(true,h));dirWrites.catch(()=>notify('폴더 기록 실패'));return h}
-async function changeSaveMode(v){if(saveScope)throw Error('저장 중입니다.');if(v==='folder')await chooseDir();else setMode(v)}
+async function restoreDir(){try{const h=await dirRecord();if(!destroyed&&!dirHandle){dirHandle=h;renderSheet()}}catch{}}
+async function chooseDir(){dirHandle=await showDirectoryPicker({mode:'readwrite'});live();setMode('folder');const h=dirHandle;dirWrites=dirWrites.catch(()=>{}).then(()=>dirRecord(h));return h}
+async function changeSaveMode(v){if(!saveScope)return v==='folder'?chooseDir():setMode(v)}
 async function destination(name,multiple=false){
- if(saveMode==='default')return {kind:multiple&&multiDownload==='zip'?'archive':'default',label:'브라우저 다운로드'};
- if(saveMode==='prompt')return multiple?{kind:'folder',handle:await showDirectoryPicker({mode:'readwrite'}),label:'이번 폴더'}:{kind:'file',handle:await showSaveFilePicker({suggestedName:name}),label:'직접 선택'};
- const h=dirHandle;
- try{if(!h||h.queryPermission&&await h.queryPermission({mode:'readwrite'})!=='granted'&&await h.requestPermission({mode:'readwrite'})!=='granted'||h!==dirHandle)throw Error('폴더를 다시 선택하세요.');return {kind:'folder',handle:h,label:'지정 폴더'}}
- catch(error){if(error.name==='AbortError')throw error;return {kind:'folder-unavailable',error}}
+ if(saveMode==='default')return {kind:multiple&&multiDownload==='zip'?'archive':'default'};
+ if(saveMode==='prompt')return multiple?{kind:'folder',handle:await showDirectoryPicker({mode:'readwrite'})}:{kind:'file',handle:await showSaveFilePicker({suggestedName:name})};
+ const h=dirHandle;try{if(!h||h.queryPermission&&await h.queryPermission({mode:'readwrite'})!=='granted'&&await h.requestPermission({mode:'readwrite'})!=='granted'||h!==dirHandle)throw Error('폴더 연결 필요');return {kind:'folder',handle:h}}catch(error){if(error.name==='AbortError')throw error;return {kind:'folder',error}}
 }
 function batchDestination(name){return destination(name,true)}
 function folderIssueFor(code=currentId()?.code){return folderIssues.get(code)}
 function preparedFiles(code,held=false){return [...preparedDownloads].filter(([,x])=>x.code===code&&(!held||x.folderRetry))}
 function preparedCodes(){return [...new Set([...preparedDownloads.values()].map(x=>x.code))]}
-function removePrepared(name){const x=preparedDownloads.get(name);if(!x)return;preparedDownloads.delete(name);URL.revokeObjectURL(x.url);for(const [n,a] of preparedDownloads)if(a.code===x.code&&a.names?.includes(name))removePrepared(n)}
+function removePrepared(name){const x=preparedDownloads.get(name);if(!x)return;preparedDownloads.delete(name);URL.revokeObjectURL(x.url);for(const [n,y] of preparedDownloads)if(y.names?.includes(name))removePrepared(n)}
 function clearPreparedDownloads(code){for(const [n,x] of preparedDownloads)if(!code||x.code===code)removePrepared(n);for(const k of folderIssues.keys())if(!code||k===code)folderIssues.delete(k)}
-function rememberDownload(blob,name,code,folderRetry=false,awaiting=false){
- const old=preparedDownloads.get(name);if(old&&old.code!==code)return false;
- const used=()=>[...preparedDownloads.values()].reduce((n,x)=>n+x.blob.size,0)-(preparedDownloads.get(name)?.blob.size||0)+blob.size;
- for(const [n,x] of preparedDownloads)if(used()>PREPARED_LIMIT&&x.code!==code&&!x.folderRetry&&!x.awaiting)removePrepared(n);
- if(used()>PREPARED_LIMIT)return false;removePrepared(name);preparedDownloads.set(name,{code,blob,url:URL.createObjectURL(blob),folderRetry,awaiting});return true
+function cacheFile(blob,name,code,folderRetry=false,awaiting=false){
+ const old=preparedDownloads.get(name);if(old&&old.code!==code)return;
+ const size=()=>blob.size-(preparedDownloads.get(name)?.blob.size||0)+[...preparedDownloads.values()].reduce((n,x)=>n+x.blob.size,0);
+ for(const [n,x] of preparedDownloads)if(size()>PREPARED_LIMIT&&x.code!==code&&!x.folderRetry&&!x.awaiting)removePrepared(n);
+ if(size()>PREPARED_LIMIT)return;removePrepared(name);const x={blob,code,url:URL.createObjectURL(blob),folderRetry,awaiting};preparedDownloads.set(name,x);return x
 }
 function recordSave(code,name,state,size,destination){
- if(!code)return;const k='p:'+code,at=Date.now(),files=saveHistory[k]?.files||[],old=files.find(x=>x.name===name);
- saveHistory[k]={code,at,files:[{name,state,size,at,destination,requestedAt:state==='requested'?at:old?.requestedAt||null,writtenAt:state==='written'?at:old?.writtenAt||null},...files.filter(x=>x.name!==name)].slice(0,80)};
+ if(!code)return;const k='p:'+code,at=Date.now(),files=saveHistory[k]?.files||[];
+ saveHistory[k]={code,at,files:[{...files.find(x=>x.name===name),name,state,size,at,destination,[state+'At']:at},...files.filter(x=>x.name!==name)].slice(0,80)};
  Object.keys(saveHistory).sort((a,b)=>saveHistory[b].at-saveHistory[a].at).slice(100).forEach(k=>delete saveHistory[k]);writeStorage(SAVE_HISTORY_KEY,JSON.stringify(saveHistory))
 }
-function requestBrowserDownload(blob,name){const u=URL.createObjectURL(blob),a=Object.assign(document.createElement('a'),{href:u,download:name});a.setAttribute('data-ri-owned','');document.body.append(a);try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
 function markPreparedRequested(name,x,label){recordSave(x.code,name,'requested',x.blob.size,label);x.awaiting=false;for(const n of x.names||[]){const f=preparedDownloads.get(n);if(f?.code===x.code)f.awaiting=false}}
-async function saveBlob(blob,name,dest,code=''){
- live();if(code&&saveScope?.code&&code!==saveScope.code)throw Error('저장 대상 변경');dest=dest||await destination(name);live();
- if(dest.kind==='archive'){if(!code||!rememberDownload(blob,name,code,false,true))throw Error('임시 저장 공간 부족');return '준비 완료'}
- if(dest.kind==='default'){if(code)rememberDownload(blob,name,code);requestBrowserDownload(blob,name);recordSave(code,name,'requested',blob.size,dest.label);return '다운로드 요청'}
- let w;
- try{
-  if(dest.error)throw dest.error;
-  const f=dest.kind==='file'?dest.handle:await dest.handle.getFileHandle(name,{create:true});
-  const ext=n=>n.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg');if(dest.kind==='file'&&f.name&&ext(f.name)!==ext(name))throw Error('파일 확장자를 맞춰주세요.');
-  live();w=await f.createWritable();live();await w.write(blob);live();await w.close();recordSave(code,name,'written',blob.size,dest.label);
-  const entry=batchRecords.get(code)?.items.find(x=>x.name===name);if(entry)entry.state='done';if(preparedDownloads.get(name)?.folderRetry)removePrepared(name);if(!preparedFiles(code,true).length)folderIssues.delete(code);return dest.label
- }catch(e){if(w)try{await w.abort()}catch{}if(e.name!=='AbortError'&&dest.kind.startsWith('folder')&&code){folderIssues.set(code,true);rememberDownload(blob,name,code,true)}throw e}
+function download(blob,name,code,names){
+ const x=code&&cacheFile(blob,name,code);if(x)x.names=names;
+ const url=URL.createObjectURL(blob),a=Object.assign(document.createElement('a'),{href:url,download:name});a.setAttribute('data-ri-owned','');document.body.append(a);
+ try{a.click();markPreparedRequested(name,x||{code,blob,names},'브라우저 다운로드')}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 }
-function zipCrc32(bytes){let c=0xffffffff;for(const b of bytes)c=(c>>>8)^zipCrcTable[(c^b)&255];return (c^0xffffffff)>>>0}
+async function saveBlob(blob,name,d,code=''){
+ live();if(code&&saveScope?.code&&code!==saveScope.code)throw Error('저장 대상 변경');d=d||await destination(name);live();
+ if(d.kind==='archive'){if(!cacheFile(blob,name,code,false,true))throw Error('임시 공간 부족');return}
+ if(d.kind==='default')return download(blob,name,code);
+ let w;try{
+  if(d.error)throw d.error;const f=d.kind==='file'?d.handle:await d.handle.getFileHandle(name,{create:true});
+  const ext=n=>n.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg');if(d.kind==='file'&&f.name&&ext(f.name)!==ext(name))throw Error('파일 확장자 불일치');
+  live();w=await f.createWritable();live();await w.write(blob);live();await w.close();recordSave(code,name,'written',blob.size,d.kind);
+  const x=batchRecords.get(code)?.items.find(x=>x.name===name);if(x)x.state='done';if(preparedDownloads.get(name)?.folderRetry)removePrepared(name)
+ }catch(e){if(w)try{await w.abort()}catch{}if(e.name!=='AbortError'&&d.kind==='folder'&&code){folderIssues.set(code,true);cacheFile(blob,name,code,true)}throw e}
+}
+function zipCrc32(bytes){let c=-1;for(const b of bytes)c=(c>>>8)^zipCrcTable[(c^b)&255];return (c^-1)>>>0}
 async function makeStoredZip(files){
  const local=[],central=[],enc=new TextEncoder();let offset=0,size=0;
- function header(length,fields){const a=new Uint8Array(length),d=new DataView(a.buffer);for(const [p,v,n=2] of fields)d[n===4?'setUint32':'setUint16'](p,v,true);return a}
+ function header(n,fields){const a=new Uint8Array(n),d=new DataView(a.buffer);for(const [p,v,w=2] of fields)d[w===4?'setUint32':'setUint16'](p,v,true);return a}
  for(const {name,blob} of files){const n=enc.encode(name),z=blob.size,c=zipCrc32(new Uint8Array(await blob.arrayBuffer()));
  local.push(header(30,[[0,0x04034b50,4],[4,20],[6,0x800],[12,33],[14,c,4],[18,z,4],[22,z,4],[26,n.length]]),n,blob);
  central.push(header(46,[[0,0x02014b50,4],[4,20],[6,20],[8,0x800],[14,33],[16,c,4],[20,z,4],[24,z,4],[28,n.length],[42,offset,4]]),n);offset+=30+n.length+z;size+=46+n.length}
  return new Blob([...local,...central,header(22,[[0,0x06054b50,4],[8,files.length],[10,files.length],[12,size,4],[16,offset,4]])],{type:'application/zip'})
 }
-function activitySet(kind,state,message,detail=''){if(destroyed||saveScope&&(saveScope.code!==currentId()?.code||saveScope.generation!==surfaceGeneration||saveScope.signature!==surfaceSignature()))return;Object.assign(activity,{kind,state,message,detail});renderProgress(activity)}
+function activitySet(kind,state,message,detail=''){if(!destroyed&&(!saveScope||saveScope.code===currentId()?.code&&saveScope.generation===surfaceGeneration&&saveScope.signature===surfaceSignature())){Object.assign(activity,{kind,state,message,detail});renderProgress(activity)}}
 function activityClear(){activitySet('','idle','')}
-async function withSave(fn,code=currentId()?.code){if(saveScope)return notify('저장 중입니다.');saveScope={code,signature:surfaceSignature(),generation:surfaceGeneration};renderSheet();try{return await fn()}finally{saveScope=null;pump();renderSheet()}}
+async function withSave(fn,code=currentId()?.code){if(saveScope)return;saveScope={code,generation:surfaceGeneration,signature:surfaceSignature()};renderSheet();try{return await fn()}finally{saveScope=null;pump();renderSheet()}}
 async function saveTask(kind,label,fn,running=label+' 저장 중',failure=label+' 저장 실패'){activitySet(kind,'running',running);try{return await fn()}catch(e){if(e.name==='AbortError')activityClear();else activitySet(kind,'error',failure,err(e));throw e}}
-async function writeEntry(m,file,dest,entry){const x=await file.get(),name=x.name||file.name;if(entry)entry.name=name;await saveBlob(x.blob,name,dest,m.code);return {name,note:x.note}}
 const resultLabel=d=>d.kind==='archive'?'다운로드 준비 완료':d.kind==='default'?'다운로드 요청':'저장 완료';
-async function saveOne(m,dest,kind,file,running,failure){const chosen=dest||destination(file.name);return saveTask(kind,file.label,async()=>{const d=await chosen,x=await writeEntry(m,file,d);activitySet(kind,'success',file.label+' '+resultLabel(d),[x.name,x.note].filter(Boolean).join(' · '));return x.name},running,failure)}
-function pendingBatchItems(r){return r.items.filter(x=>x.state!=='done'&&!preparedDownloads.get(x.name)?.folderRetry)}
-async function retryBatch(){const r=batchRecords.get(currentId()?.code),m=r?.model?.screen?r.model:capturedModel();if(!r||r.code!==m.code||m.type!==r.model.type)throw Error('같은 게시물을 열어주세요.');if(r.kind==='carousel'&&(m.children.length!==r.model.children.length||r.items.some(x=>{const k=slideFingerprint(m.children[x.key]);return !k||k!==slideFingerprint(r.model.children[x.key])})))throw Error('사진 목록 변경');const keys=pendingBatchItems(r).map(x=>x.key);if(!keys.length)throw Error('재시도할 파일 없음');return r.kind==='carousel'?saveCarousel(m,keys,null,r):saveVideoSet(m,r,keys)}
+async function writeEntry(m,file,d,entry){const x=await file.get(),name=x.name||file.name;if(entry)entry.name=name;await saveBlob(x.blob,name,d,m.code);return {name,note:x.note}}
+async function saveOne(m,d,kind,file,running,failure){const chosen=d||destination(file.name);return saveTask(kind,file.label,async()=>{const d=await chosen,x=await writeEntry(m,file,d);activitySet(kind,'success',file.label+' '+resultLabel(d),x.note);return x.name},running,failure)}
+function pendingBatchItems(r){return r.items.filter(x=>x.state!=='done'&&!(preparedDownloads.get(x.name)?.code===r.code&&preparedDownloads.get(x.name)?.folderRetry))}
+async function retryBatch(){
+ const r=batchRecords.get(currentId()?.code),m=r?.model?.screen?r.model:capturedModel();if(!r||r.code!==m.code||m.type!==r.model.type)throw Error('같은 게시물을 열어주세요.');
+ if(r.kind==='carousel'&&(m.children.length!==r.model.children.length||r.items.some(x=>{const k=slideFingerprint(m.children[x.key]);return !k||k!==slideFingerprint(r.model.children[x.key])})))throw Error('사진 목록 변경');
+ const keys=pendingBatchItems(r).map(x=>x.key);return r.kind==='carousel'?saveCarousel(m,keys,null,r):saveVideoSet(m,r,keys)
+}
 async function saveBatch(m,kind,keys,chosen,retry,makeFile,onSaved,selected=false){
  return saveTask(kind,'파일',async()=>{
- const d=await chosen,r=retry||{code:m.code,kind,model:m,selected,items:keys.map(key=>({key,state:'pending'}))};
- batchRecords.set(m.code,r);while(batchRecords.size>12)batchRecords.delete(batchRecords.keys().next().value);r.transport=d.kind;
- const names=[],errors=[];for(const e of pendingBatchItems(r).filter(x=>keys.includes(x.key))){activitySet(kind,'running',names.length+'/'+keys.length+'개 처리');try{const x=await writeEntry(m,makeFile(e),d,e);e.state='done';names.push(x.name);onSaved?.(e.key)}catch(x){if(x.name==='AbortError')throw x;e.state='failed';errors.push(x)}}
- if(d.kind==='archive'){
- const files=r.items.filter(x=>x.state==='done').map(x=>({name:x.name,blob:preparedDownloads.get(x.name)?.blob}));
- if(files.length===r.items.length&&files.every(x=>x.blob)&&files.reduce((n,x)=>n+x.blob.size,0)<=72*1024*1024){const name=base(m)+(r.selected?'_선택.zip':'_전체.zip'),blob=await makeStoredZip(files);live();const x={code:m.code,blob,names:files.map(x=>x.name)};if(rememberDownload(blob,name,m.code))Object.assign(preparedDownloads.get(name),x);requestBrowserDownload(blob,name);markPreparedRequested(name,preparedDownloads.get(name)||x,'ZIP 다운로드');r.transport='zip-requested'}
+ const d=await chosen,r=retry||{code:m.code,kind,model:m,selected,items:keys.map(key=>({key}))};batchRecords.set(m.code,r);while(batchRecords.size>12)batchRecords.delete(batchRecords.keys().next().value);r.transport=d.kind;
+ const names=[],errors=[];for(const e of pendingBatchItems(r).filter(x=>keys.includes(x.key))){activitySet(kind,'running',names.length+'/'+keys.length+'개 처리');try{names.push((await writeEntry(m,makeFile(e),d,e)).name);e.state='done';onSaved?.(e.key)}catch(x){if(x.name==='AbortError')throw x;e.state='failed';errors.push(x)}}
+ if(d.kind==='archive'&&r.items.every(x=>x.state==='done')){
+ const files=r.items.map(x=>({name:x.name,blob:preparedDownloads.get(x.name)?.blob}));if(files.every(x=>x.blob)&&files.reduce((n,x)=>n+x.blob.size,0)<=72*1024*1024){const blob=await makeStoredZip(files);live();download(blob,base(m)+(r.selected?'_선택.zip':'_전체.zip'),m.code,files.map(x=>x.name));r.transport='zip-requested'}
  }
  if(errors.length)throw Error(names.length+'개 처리 · '+errors.length+'개 실패: '+errors[0].message);
  activitySet(kind,'success',names.length+'개 '+(r.transport==='zip-requested'?'ZIP 다운로드 요청':resultLabel(d)));return kind==='carousel'?{done:names.length,failed:0}:names
  })
 }
-async function repairFolder(code=currentId()?.code,detached=false){const h=await chooseDir();return saveTask('folder-repair','폴더',async()=>{for(const [n,x] of preparedFiles(code,true)){if(!detached&&currentId()?.code!==code)throw abortError();if(preparedDownloads.get(n)===x)await saveBlob(x.blob,n,{kind:'folder',handle:h,label:'지정 폴더'},code)}folderIssues.delete(code);activitySet('folder-repair','success','폴더 연결·파일 저장 완료')})}
+async function repairFolder(code=currentId()?.code,detached=false){const h=await chooseDir();return saveTask('folder-repair','폴더',async()=>{for(const [n,x] of preparedFiles(code,true)){if(!detached&&currentId()?.code!==code)throw abortError();if(preparedDownloads.get(n)===x)await saveBlob(x.blob,n,{kind:'folder',handle:h},code)}folderIssues.delete(code);activitySet('folder-repair','success','폴더 연결 완료')})}
 async function heldFileAction(a){if(!saveScope&&confirm('임시 파일을 비울까요?')){clearPreparedDownloads(a.slice(13));renderSheet()}}
 
 // 자료 복사 및 출력
