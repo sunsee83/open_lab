@@ -50,10 +50,10 @@ try{
       return route.fulfill({json:{comments:[{pk:'1',text:'가격이 궁금해요',user:{username:'reader'},preview_child_comments:[{pk:'2',text:'확인했어요',user:{username:'reply'}}]}],has_more_comments:true,next_min_id:refresh?'failed-page':'next-page'}});
     }
     if(u.origin===url&&u.pathname==='/graphql/query/'){
-       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT','MISSING'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://qa.invalid/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://qa.invalid/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://qa.invalid/reel.mp4'}]}]}});
-       return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,caption:post==='LONG'?{text:'신청은 12000원이에요.'}:null,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://qa.invalid/'+i+'.jpg'}))}]}}});
+       const post=JSON.parse(u.searchParams.get('variables')||'{}').shortcode||'A';if(post==='TRUNCATED')return route.fulfill({json:{items:[{code:post,media_type:8,carousel_media_count:3,carousel_media:[1,2].map(i=>({media_type:1,display_url:'https://scontent.qa.cdninstagram.com/'+i+'.jpg'}))}]}});if(['DOM','NATIVE','SHORT','MISSING'].includes(post))return route.fulfill({status:403,body:'not available'});if(['R','Rwrong'].includes(post))return route.fulfill({json:{items:[{code:post,media_type:2,user:{username:'sample'},cover_url:'https://scontent.qa.cdninstagram.com/1.jpg',video_dash_manifest:'<MPD><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation bandwidth="128000"><BaseURL>https://scontent.qa.cdninstagram.com/reel.m4a</BaseURL></Representation></AdaptationSet></MPD>',video_versions:[{url:'https://scontent.qa.cdninstagram.com/reel.mp4'}]}]}});
+       return route.fulfill({json:{data:{items:[{code:post,pk:'11',media_type:8,caption:post==='LONG'?{text:'신청은 12000원이에요.'}:null,user:{username:'sample'},carousel_media:(post==='LONG'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5]).map(i=>({media_type:1,display_url:'https://scontent.qa.cdninstagram.com/'+i+'.jpg'}))}]}}});
     }
-    if(u.hostname==='qa.invalid'||u.hostname==='scontent.qa.cdninstagram.com'){
+    if(u.hostname==='scontent.qa.cdninstagram.com'){
       if(u.pathname==='/reel.m4a')return route.fulfill({status:200,contentType:'audio/mp4',headers:{'access-control-allow-origin':'*'},body:audioFixture});
       if(u.pathname==='/reel.mp4')return route.fulfill({status:200,contentType:'video/mp4',headers:{'access-control-allow-origin':'*'},body:reelFixture});
       if(failed&&u.pathname==='/5.jpg')return route.fulfill({status:404,headers:{'access-control-allow-origin':'*'},body:'not found'});
@@ -66,7 +66,7 @@ try{
   const open=async path=>{await page.goto(url+path);await page.getByRole('button',{name:'RI',exact:true}).tap()};
   const save=async action=>{const pending=page.waitForEvent('download');await action();return pending};
   const verify=async(d,suffix,bytes)=>{assert.ok(d.suggestedFilename().endsWith(suffix));const path=join(output,d.suggestedFilename());await d.saveAs(path);assert.deepEqual(await readFile(path),bytes)};
-  await open('/p/A/');await button('전체 다운로드').waitFor();
+  await open('/p/A/');await button('전체 다운로드').waitFor();await page.waitForFunction(()=>{const root=document.querySelector('[data-ri-owned]')?.shadowRoot;const imgs=[...root?.querySelectorAll('.tile img')||[]];return imgs.length===5&&imgs.every(i=>i.complete&&i.naturalWidth>0)});
   const compact=await box.evaluate(analyze);assert.ok(!compact.overflow&&compact.bottom<=compact.bar&&compact.height===224);await page.screenshot({path:join(output,w+'-media.png')});assert.ok(await box.locator('footer').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   for(const name of ['텍스트','정보','미디어']){await button(name).tap();assert.ok(await box.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await page.screenshot({path:join(output,w+'-'+name+'.png')});const f=box.locator('footer');if(await f.count())assert.ok(await f.evaluate(e=>e.scrollWidth<=e.clientWidth+1))}
   if(w===320){
@@ -98,7 +98,7 @@ try{
    assert.deepEqual(files.map(d=>d.suggestedFilename().split('.').pop()).sort(),['jpg','m4a','mp4']);
    for(const d of files)await verify(d,d.suggestedFilename().split('.').pop(),d.suggestedFilename().endsWith('.mp4')?reelFixture:d.suggestedFilename().endsWith('.m4a')?audioFixture:slideBytes(1));
    page.off('download',collect);await page.screenshot({path:join(output,w+'-video.png')});
-   await open('/explore/');await button('링크로 열기').waitFor();assert.ok(await page.locator('a[href="/reel/TALL/"] .ri98-card-ui button').isVisible());await page.screenshot({path:join(output,w+'-explore.png')});
+   await open('/explore/');await button('링크로 열기').waitFor();assert.ok(await page.locator('a[href="/reel/TALL/"] .ri98-card-ui button').isVisible());await page.screenshot({path:join(output,w+'-explore.png')});page.once('dialog',d=>d.accept(url+'/p/A/'));await button('링크로 열기').tap();await button('전체 다운로드').waitFor();assert.equal(new URL(page.url()).pathname,'/explore/');await button('현재 화면').tap();await button('링크로 열기').waitFor();
    await open('/reels/?unknown=1');await button('링크로 열기').waitFor();await button('정보').tap();assert.ok(await box.getByText('259',{exact:true}).isVisible());await page.screenshot({path:join(output,w+'-reel-unknown.png')});
   }
   measures.push({width:w,ok:true});await ctx.close();
