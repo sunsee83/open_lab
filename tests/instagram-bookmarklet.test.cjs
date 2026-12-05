@@ -7,8 +7,8 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','nativeMetrics','gridAnchors'];
-const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},setCommentLimit(n){commentLimit=n},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
+const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart'];
+const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},setCommentLimit(n,sort='latest'){commentLimit=n;commentSort=sort},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
  class Clock extends Date{static now(){return now}}
@@ -150,4 +150,23 @@ test('reel ID ambiguity, same-origin blob and tall explore card',()=>{
  assert.equal(h.a.screenMediaUrl('blob:https://www.instagram.com/fixture',true),'blob:https://www.instagram.com/fixture');
  assert.equal(h.a.screenMediaUrl('blob:https://other.invalid/fixture',true),'');
  const tall={href:'https://www.instagram.com/reel/ABCDE/',offsetWidth:120,offsetHeight:290,querySelector:()=>({})};h.context.document.querySelectorAll=()=>[tall];assert.equal(h.a.gridAnchors().length,1);
+});
+
+test('comment identity preserves different IDs, merges matching screen text, and flags missing replies',()=>{
+ const h=make(),a={username:'reader',text:'같은 댓글',replies:[]},b={...a,id:'10',replyCount:4,replies:[{id:'11',text:'답글'}]};
+ const rows=h.a.mergeComments([a],[b]);assert.equal(rows.length,1);assert.equal(rows[0].id,'10');assert.equal(h.a.missingReplies(rows),true);
+ assert.equal(h.a.mergeComments([b],[{...b,id:'20'}]).length,2);
+ assert.equal(h.a.materialSections({comments:{rows,hasMore:false}}).comments,'partial');
+ assert.equal(h.a.materialPart({},'comments'),'');
+});
+test('top liked comments are ranked across all returned pages, not the first page',async()=>{
+ let page=0;const h=make(async()=>{const p=page++;return json({comments:[{pk:String(p+1),text:'댓글'+p,comment_like_count:p*100,child_comment_count:0}],next_min_id:p<2?String(p+1):'',has_more_comments:p<2})});
+ h.a.setCurrent({code:'A',item:{pk:'11'}});h.a.setCommentLimit(1,'likes');await h.a.collectComments();const c=h.a.researchStore.A.comments;
+ assert.equal(page,3);assert.equal(c.rows.length,1);assert.equal(c.rows[0].likes,200);assert.equal(c.scanComplete,true);assert.equal(c.limited,true);
+});
+test('embedded reel identity requires one exact playing CDN URL',()=>{
+ const h=make(),u='https://scontent.qa.cdninstagram.com/reel.mp4',item=code=>({code,media_type:2,video_versions:[{url:u}]});
+ const script={textContent:JSON.stringify({items:[item('AAAAA')]})};h.context.document.querySelectorAll=()=>[script];
+ assert.equal(h.a.embeddedReelId({currentSrc:u}).code,'AAAAA');assert.equal(h.a.embeddedReelId({currentSrc:u+'?other=1'}),null);
+ script.textContent=JSON.stringify({items:[item('AAAAA'),item('BBBBB')]});assert.equal(h.a.embeddedReelId({currentSrc:u}),null);
 });
