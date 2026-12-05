@@ -125,7 +125,7 @@ test('reaction rate requires observations within ten minutes and marks native ap
  assert.equal(h.a.deriveMetric(r).erApprox,true);
 });
 test('feed target prefers its own timestamp over a related post link',()=>{
- const h=make(),link=(code,time=false)=>({getAttribute:()=>'/p/'+code+'/',querySelector:()=>time?{}:null});
+ const h=make(),link=(code,time=false)=>({href:'https://www.instagram.com/p/'+code+'/',getAttribute:()=>'/p/'+code+'/',querySelector:()=>time?{}:null});
  const a=link('A',true),b=link('B'),article={querySelectorAll:()=>[b,a]};
  assert.equal(h.a.feedPostId(article,{}).code,'A');
  assert.equal(h.a.feedPostId({querySelectorAll:()=>[link('A'),b]},{}),null);
