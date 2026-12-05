@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.5.4';
+const K='__RISAVE100',V='1.5.5';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -172,18 +172,28 @@ function setCaption(code,text,source){if(typeof text!=='string')return;const r=r
 function captureCaption(m){const c=m.item.caption,e=m.item.edge_media_to_caption?.edges;setCaption(m.code,typeof c==='string'?c:c?.text??e?.[0]?.node?.text??(e?.length===0?'':null),'original')}
 function screenCaption(id,root){if(!root||!id)return;const hs=[...root.querySelectorAll('h1')].filter(x=>!ownNode(x)&&!x.closest('button,a')),n=root.querySelector('[data-testid="post-caption"],[data-testid="caption"],[data-testid="post-caption-text"]')||(root.tagName==='ARTICLE'&&hs.length===1?hs[0]:null);if(n&&!ownNode(n)&&n.textContent.trim())setCaption(id.code,n.textContent.trim(),'screen')}
 function researchActivity(code,kind,state,message='',detail=''){if(!destroyed&&currentId()?.code===code){if(state==='idle')delete infoActivities[kind];else infoActivities[kind]={kind,state,message,detail};renderSheet()}}
-const commentKey=x=>x.id||x.username+':'+x.text;
-function commentRow(x,reply=false){if(!x?.text)return;const row={id:String(x.pk||x.id||''),username:String(x.user?.username||''),text:String(x.text).slice(0,20000)};return reply?row:{...row,createdAt:observedTime(x.created_at),replyCount:scalarNum(x.child_comment_count),replies:(x.preview_child_comments||x.child_comments||[]).map(x=>commentRow(x,true)).filter(Boolean)}}
+function commentRow(x,reply=false){
+ if(!x?.text)return;const row={id:String(x.pk||x.id||''),username:String(x.user?.username||''),text:String(x.text).slice(0,20000)};
+ return reply?row:{...row,createdAt:observedTime(x.created_at),replyCount:scalarNum(x.child_comment_count),replies:(x.preview_child_comments||x.child_comments||[]).map(y=>commentRow(y,true)).filter(Boolean)}
+}
 async function collectComments(){
- const id=currentId(),code=id?.code,m=currentModel(),key=code+':comments';if(!code||researchBusy.has(key))return;researchBusy.add(key);
- const seen=new Map(),add=x=>{if(x&&seen.size<500&&!seen.has(commentKey(x)))seen.set(commentKey(x),x)},old=record(code).comments,pk=String(m?.item?.pk||m?.item?.id||'').split('_')[0],api=/^\d+$/.test(pk);let next='',more=true,error='';
+ const id=currentId(),code=id?.code,key=code+':comments',pk=String(currentModel()?.item?.pk||currentModel()?.item?.id||'').split('_')[0],api=/^\d+$/.test(pk);
+ if(!code||researchBusy.has(key))return;researchBusy.add(key);
+ const seen=new Map(),add=x=>{if(!x)return;const k=x.id||x.username+':'+x.text;if(seen.size<500&&!seen.has(k))seen.set(k,x)};
+ let cursor='',more=true,error='';
  researchActivity(code,'comments','running','댓글 확인 중');
- try{if(api){const cursors=new Set();for(let i=0;i<10&&more&&seen.size<500;i++){
- const j=await sameOriginJson('/api/v1/media/'+pk+'/comments/?can_support_threading=true&permalink_enabled=false&count=50'+(next?'&min_id='+encodeURIComponent(next):''));
- if(!Array.isArray(j.comments))throw Error('댓글 응답 오류');j.comments.forEach(x=>add(commentRow(x)));more=!!(j.has_more_comments||j.has_more_headload_comments||seen.size>=500);next=String(j.next_min_id||'');if(more&&(!next||cursors.has(next)))throw Error('다음 페이지 없음');cursors.add(next)
- }}else for(const e of targetRoot(id)?.querySelectorAll('[data-testid="comment"],[data-testid="comment-row"],[data-comment-id]')||[]){if(ownNode(e))continue;const text=e.querySelector('[data-testid="comment-text"],[data-comment-text]')?.textContent?.trim(),username=e.querySelector('a[href]')?.getAttribute('href')?.match(/^\/([\w.]+)\/$/)?.[1];if(text&&username)add({id:e.getAttribute('data-comment-id')||'',username,text,replies:[]})}
- }catch(e){if(e.name==='AbortError'){researchActivity(code,'comments','idle');throw e}error=e.message}finally{researchBusy.delete(key)}
- if(destroyed)return;const received=seen.size;if(more||error)old?.rows?.forEach(add);record(code).comments={rows:[...seen.values()],hasMore:!!(more||error),error,received,source:api?'api':'screen',replyCoverage:api?'API 미리보기 답글':'화면 댓글만',fetchedAt:Date.now()};saveResearch();researchActivity(code,'comments',error||!received?'error':'success',received+'개 확인',error||(!received?'댓글을 펼친 뒤 다시 확인하세요.':more?'일부 댓글':''))
+ try{
+ if(api){const cursors=new Set();for(let i=0;i<10&&more;i++){
+ const j=await sameOriginJson('/api/v1/media/'+pk+'/comments/?can_support_threading=true&permalink_enabled=false&count=50'+(cursor?'&min_id='+encodeURIComponent(cursor):''));
+ if(!Array.isArray(j.comments))throw Error('댓글 응답 오류');for(const x of j.comments)add(commentRow(x));
+ more=!!(j.has_more_comments||j.has_more_headload_comments||seen.size>=500);if(!more||seen.size>=500)break;cursor=String(j.next_min_id||'');if(!cursor||cursors.has(cursor))throw Error('다음 페이지 없음');cursors.add(cursor)
+ }}else for(const e of targetRoot(id)?.querySelectorAll('[data-testid="comment"],[data-testid="comment-row"],[data-comment-id]')||[]){
+ if(ownNode(e))continue;const text=e.querySelector('[data-testid="comment-text"],[data-comment-text]')?.textContent?.trim(),username=e.querySelector('a[href]')?.getAttribute('href')?.match(/^\/([\w.]+)\/$/)?.[1];
+ if(text&&username)add({id:e.getAttribute('data-comment-id')||'',username,text,replies:[]})
+ }
+ }catch(e){if(e.name==='AbortError'){researchActivity(code,'comments','idle');throw e}error=e.message||String(e)}finally{researchBusy.delete(key)}
+ if(destroyed)return;const r=record(code),received=seen.size;if(more||error)r.comments?.rows?.forEach(add);
+ r.comments={rows:[...seen.values()],hasMore:!!(more||error),error,received,source:api?'api':'screen',replyCoverage:api?'API 미리보기 답글':'화면 댓글만',fetchedAt:Date.now()};saveResearch();researchActivity(code,'comments',error||!received?'error':'success',received+'개 확인',error||(!received?'댓글을 펼친 뒤 다시 확인하세요.':more?'일부 댓글':''))
 }
 function normalizeResearchResult(kind,x){
  if(typeof x?.text!=='string'||x.text.length>100000||JSON.stringify(x).length>1000000)throw Error('결과 형식·크기 오류');
@@ -269,7 +279,7 @@ function mediaFile(m,k){
  }}
 }
 function saveKind(k,m,d){m=m||capturedModel();return saveOne(m,d,k,mediaFile(m,k))}
-function slideFingerprint(c){const id=c?.pk||c?.id||mediaIdentity(c),u=isVideo(c)?videoUrl(c):imageUrl(c);return id?'id:'+id:u?'url:'+u.split(/[?#]/)[0]:''}
+function slideFingerprint(c){const id=c?.pk||c?.id||mediaIdentity(c);if(id)return 'id:'+id;const u=videoUrl(c)||imageUrl(c);return u?'url:'+u.split(/[?#]/)[0]:''}
 function carouselIndexes(n,selection){const xs=selection==null?Array.from({length:n},(_,i)=>i):[...new Set(selection)];if(!xs.length||xs.some(i=>!Number.isInteger(i)||i<0||i>=n))throw Error('사진 선택 오류');return xs.sort((a,b)=>a-b)}
 function carouselMedia(m,i){return verifiedMedia(m,isVideo(m.children?.[i]||childItems(m.item)[i]),false,i)}
 async function saveCarousel(m,selection=null,onSaved,retry=null,chosen=null){
@@ -313,10 +323,11 @@ function cacheFile(blob,name,code,folderRetry=false,awaiting=false){
 function recordSave(code,name,state,size,destination){
  if(!code)return;const k='p:'+code,at=Date.now(),files=saveHistory[k]?.files||[],item={...files.find(x=>x.name===name),name,state,size,at,destination,[state+'At']:at};delete saveHistory[k];saveHistory[k]={code,at,files:[item,...files.filter(x=>x.name!==name)].slice(0,80)};const keys=Object.keys(saveHistory);if(keys.length>100)delete saveHistory[keys[0]];writeStorage(SAVE_HISTORY_KEY,JSON.stringify(saveHistory))
 }
-function markPreparedRequested(name,x,label){recordSave(x.code,name,'requested',x.blob.size,label);x.awaiting=false;for(const n of x.names||[]){const f=preparedDownloads.get(n);if(f?.code===x.code)f.awaiting=false}}
+function markPreparedRequested(name,x,label){recordSave(x.code,name,'requested',x.blob.size,label);for(const n of [name,...(x.names||[])]){const f=preparedDownloads.get(n);if(f?.code===x.code){f.awaiting=f.folderRetry=false;const entry=batchRecords.get(x.code)?.items.find(e=>e.name===n);if(entry)entry.state='done'}}if(!preparedFiles(x.code,true).length)folderIssues.delete(x.code)}
+function fileLink(name,url){return Object.assign(document.createElement('a'),{textContent:name,href:url,download:name})}
 function download(blob,name,code,names){
  const x=code&&cacheFile(blob,name,code);if(x)x.names=names;
- const url=URL.createObjectURL(blob),a=Object.assign(document.createElement('a'),{href:url,download:name});a.setAttribute('data-ri-owned','');document.body.append(a);
+ const url=URL.createObjectURL(blob),a=fileLink(name,url);a.setAttribute('data-ri-owned','');document.body.append(a);
  try{a.click();markPreparedRequested(name,x||{code,blob,names},'브라우저 다운로드')}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 }
 async function saveBlob(blob,name,d,code=''){
@@ -344,7 +355,7 @@ function activityClear(){activitySet('','idle','')}
 async function withSave(fn,code=currentId()?.code){if(saveScope)return;saveScope={code,generation:surfaceGeneration,signature:surfaceSignature()};renderSheet();try{return await fn()}finally{saveScope=null;pump();renderSheet()}}
 async function saveTask(kind,label,fn){activitySet(kind,'running',label+' 저장 중');try{return await fn()}catch(e){if(e.name==='AbortError')activityClear();else activitySet(kind,'error',label+' 저장 실패',e.message||String(e));throw e}}
 const resultLabel=d=>d.kind==='archive'?'다운로드 준비 완료':d.kind==='default'?'다운로드 요청':'저장 완료';
-async function writeEntry(m,file,d,entry){live();if(saveScope&&m.code!==saveScope.code)throw abortError();const x=await file.get(d),name=x.name||file.name;if(entry)entry.name=name;await saveBlob(x.blob,name,d,m.code);return {name,note:x.note,partial:x.partial}}
+async function writeEntry(m,file,d,entry={}){live();if(saveScope&&m.code!==saveScope.code)throw abortError();const {blob,name=file.name,note,partial}=await file.get(d);entry.name=name;await saveBlob(blob,name,d,m.code);entry.state='done';return {name,note,partial}}
 async function saveOne(m,d,kind,file){return saveTask(kind,file.label,async()=>{const dest=await(d||destination(file.name)),x=await writeEntry(m,file,dest);activitySet(kind,x.partial?'partial':'success',(x.partial?'일부 ':'')+file.label+' '+resultLabel(dest),x.note);return x.name})}
 function pendingBatchItems(r){return r.items.filter(x=>x.state!=='done'&&!(preparedDownloads.get(x.name)?.code===r.code&&preparedDownloads.get(x.name)?.folderRetry))}
 async function retryBatch(){
@@ -354,7 +365,7 @@ async function retryBatch(){
 }
 async function saveBatch(m,kind,keys,chosen,retry,makeFile,onSaved,selected=false){return saveTask(kind,'파일',async()=>{
  const d=await chosen,r=retry||{code:m.code,kind,model:m,selected,items:keys.map(key=>({key}))};batchRecords.set(m.code,r);if(batchRecords.size>12)batchRecords.delete(batchRecords.keys().next().value);r.transport=d.kind;
- const names=[],errors=[];for(const e of pendingBatchItems(r).filter(x=>keys.includes(x.key)))try{activitySet(kind,'running',names.length+'/'+keys.length+'개 처리');names.push((await writeEntry(m,makeFile(e),d,e)).name);e.state='done';onSaved?.(e.key)}catch(x){if(x.name==='AbortError')throw x;e.state='failed';errors.push(x)}
+ const names=[],errors=[];for(const e of pendingBatchItems(r).filter(x=>keys.includes(x.key)))try{activitySet(kind,'running',names.length+'/'+keys.length+'개 처리');names.push((await writeEntry(m,makeFile(e),d,e)).name);onSaved?.(e.key)}catch(x){if(x.name==='AbortError')throw x;e.state='failed';errors.push(x)}
  if(d.kind==='archive'&&r.items.every(x=>x.state==='done')){const files=r.items.map(x=>({name:x.name,blob:preparedDownloads.get(x.name)?.blob}));if(files.every(x=>x.blob)&&files.reduce((n,x)=>n+x.blob.size,0)<=72*1024*1024){const zip=await makeStoredZip(files);live();download(zip,base(m)+(r.selected?'_선택.zip':'_전체.zip'),m.code,files.map(x=>x.name));r.transport='zip-requested'}}
  if(errors.length)throw Error(names.length+'개 처리 · '+errors.length+'개 실패: '+errors[0].message);
  activitySet(kind,'success',names.length+'개 '+(r.transport==='zip-requested'?'ZIP 다운로드 요청':resultLabel(d)));return kind==='carousel'?{done:names.length,failed:0}:names
@@ -414,7 +425,7 @@ const status=x=>x&&x.state!=='idle'?Object.assign(p([x.message,x.detail].filter(
 function recovery(code=currentId()?.code){
  if(saveScope||!code)return;
  const files=preparedFiles(code),r=batchRecords.get(code),n=r&&pendingBatchItems(r).length;
- const links=()=>h('div',files.map(([name,x])=>{const a=Object.assign(h('a',name),{href:x.url,download:name});a.onclick=e=>{if(preparedDownloads.get(name)!==x)e.preventDefault();else markPreparedRequested(name,x,'직접 다운로드')};return a}));
+ const links=()=>h('div',files.map(([name,x])=>{const a=fileLink(name,x.url);a.onclick=e=>{if(preparedDownloads.get(name)!==x)e.preventDefault();else markPreparedRequested(name,x,'직접 다운로드')};return a}));
  return h('div',folderIssues.has(code)?row(dl('폴더 복구',()=>repairFolder(code),!window.showDirectoryPicker,code),btn('기본 다운로드',()=>{setMode('default');folderIssues.delete(code)})):null,n&&code===currentId()?.code?dl(n+'개 재시도',retryBatch):null,files.length?files.some(([,x])=>x.awaiting||x.folderRetry)?links():fold('다시 다운로드',links):null)
 }
 async function checkAlbum(){const id=currentId();return saveTask('carousel','목록 확인',async()=>{const m=await screenAlbumModel(id);if(!sheet.hidden&&currentId()?.code===id.code)screenAlbum=m;activityClear()})}
@@ -440,9 +451,11 @@ function textPanel(){
 function metrics(rec){if(!rec)return '';const v=metricValues(rec);return metricDefs.filter(([k])=>v[k]).map(([k,t])=>t+' '+v[k]).join(' · ')}
 function info(){const rec=currentRecord();return h('div',p(currentModel()?.username||rec?.username),p(metrics(rec)||'확인된 지표 없음'),fold('통계 출처·계산 기준',()=>p(metricDefs.slice(0,5).filter(([k])=>scalarNum(rec?.[k])!==undefined).map(([k,t])=>t+' · '+(rec.sources?.[k]?.source||'미확인')+' · '+(rec.sources?.[k]?.at?new Date(rec.sources[k].at).toLocaleString():'')).join('\n')+'\n반응률: (좋아요+댓글+재게시)/조회수×100\n24시간 변화 및 기존 게시물 비교: 기록 기준')),row(btn('새로고침',()=>{screenSnapshot(currentId(),true);return resolveCurrent(true)},!currentId()),btn('링크 복사',()=>copyPostMaterial('source'),!currentId())),status(infoActivities.resolve))}
 function settings(){
- const option=(t,v,xs,f)=>row(t,xs.map(([k,l,d])=>btn(l,()=>f(k),d||saveScope,k===v)));
- const pref=(t,k,v,f)=>btn(t+(v?' 켜짐':' 꺼짐'),()=>{f(!v);writeStorage(k,v?'off':'on');scheduleEnsure()});
- return h('div',option('저장 위치',saveMode,[['default','브라우저'],['folder',dirHandle?.name||'폴더',!window.showDirectoryPicker],['prompt','매번 선택',!window.showSaveFilePicker]],changeSaveMode),option('여러 파일',multiDownload,[['zip','ZIP'],['individual','개별']],setMultiDownload),row(pref('통계','riOverlay',overlay,v=>overlay=v),pref('자동 확인','riAutoLookup',autoLookup,v=>autoLookup=v)),fold('임시 파일',()=>h('div',preparedCodes().map(c=>h('section',c,recovery(c),btn('비우기',()=>{if(confirm('임시 파일을 비울까요?'))clearPreparedDownloads(c)},saveScope))))),fold('다운로드 기록',()=>p(Object.values(saveHistory).flatMap(x=>(x.files||[]).map(f=>f.name+' · '+(f.writtenAt?'저장 확인':'다운로드 요청'))).join('\n'))),row(btn('JSON',()=>exportData('json')),btn('CSV',()=>exportData('csv')),btn('업데이트 '+V,()=>window.__RI_LOADER_REFRESH?.()),btn('종료',destroy)),storageWarning?p('기록 저장 실패'):null)
+ const choice=(t,v,xs,f)=>row(t,xs.map(([k,l,d])=>btn(l,()=>f(k),d||saveScope,k===v))),pref=(t,k,v,f)=>btn(t+(v?' 켜짐':' 꺼짐'),()=>{f(!v);writeStorage(k,v?'off':'on');scheduleEnsure()});
+ return h('div',choice('저장 위치',saveMode,[['default','브라우저'],['folder',dirHandle?.name||'폴더',!window.showDirectoryPicker],['prompt','매번 선택',!window.showSaveFilePicker]],changeSaveMode),choice('여러 파일',multiDownload,[['zip','ZIP'],['individual','개별']],setMultiDownload),row(pref('통계','riOverlay',overlay,v=>overlay=v),pref('자동 확인','riAutoLookup',autoLookup,v=>autoLookup=v)),
+ fold('임시 파일',()=>h('div',preparedCodes().map(c=>h('section',c,recovery(c),btn('비우기',()=>{if(confirm('임시 파일을 비울까요?'))clearPreparedDownloads(c)},saveScope))))),
+ fold('다운로드 기록',()=>p(Object.values(saveHistory).flatMap(x=>x.files||[]).map(f=>f.name+' · '+(f.writtenAt?'저장 확인':'다운로드 요청')).join('\n'))),
+ row(['json','csv'].map(k=>btn(k.toUpperCase(),()=>exportData(k))),btn('업데이트 '+V,()=>window.__RI_LOADER_REFRESH?.()),btn('종료',destroy)),storageWarning?p('기록 저장 실패'):null)
 }
 const tabs=[['media','미디어'],['content','텍스트'],['summary','정보']];
 let renderQueued=false;
