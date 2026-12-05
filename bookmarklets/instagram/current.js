@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.9.0';
+const K='__RISAVE100',V='1.9.1';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
 try{window.__RI_ACTIVE?.destroy?.()}catch{}
 let sheet,uiHost,launcher,toast,obs,reelMetrics,dirHandle=null,locked=null;
@@ -252,11 +252,11 @@ function carouselIndexes(n,selection){const xs=selection==null?Array.from({lengt
 function carouselMedia(m,i){return verifiedMedia(m,isVideo(m.children?.[i]||childItems(m.item)[i]),false,i)}
 async function saveCarousel(m,selection=null,onSaved,retry=null,chosen=null){
  m=m||capturedModel();const children=m.children||childItems(m.item);if(children.length<expectedSlides(m))throw Error('전체 목록 미확인');
- const keys=carouselIndexes(children.length,selection),stem=i=>base(m)+'_'+String(i+1).padStart(2,'0'),first=children[keys[0]],single=keys.length===1&&!retry;
+ const keys=carouselIndexes(children.length,selection),stem=i=>base(m)+'_'+String(i+1).padStart(2,'0'),first=children[keys[0]],single=keys.length===1&&(!retry||retry.transport==='file');
  return saveBatch(m,'carousel',keys,chosen||destination(stem(keys[0])+'.'+(isVideo(first)?'mp4':ext('',imageUrl(first))),!single),retry,e=>({async get(){if(selection!=null&&currentId()?.code!==m.code)throw abortError();const x=await carouselMedia(m,e.key);if(selection!=null&&currentId()?.code!==m.code)throw abortError();return {blob:x.blob,name:stem(e.key)+'.'+x.suffix,partial:isVideo(children[e.key])&&!x.audio}}}),onSaved,keys.length<children.length)
 }
 function saveSelectedVideo(){const m=capturedModel(),keys=[...videoChoices(m).selected];return keys.length===1?saveKind(keys[0],m):saveVideoSet(m,null,keys)}
-async function saveVideoSet(m,retry=null,keys=['video','audio','image'],chosen=null){m=m||capturedModel();if(!keys.length||keys.some(k=>!['video','audio','image'].includes(k)))throw Error('파일 선택 오류');return saveBatch(m,'all3',keys,chosen||destination(mediaFile(m,keys[0]).name,keys.length>1||!!retry),retry,e=>mediaFile(m,e.key),null,keys.length<3)}
+async function saveVideoSet(m,retry=null,keys=['video','audio','image'],chosen=null){m=m||capturedModel();if(!keys.length||keys.some(k=>!['video','audio','image'].includes(k)))throw Error('파일 선택 오류');return saveBatch(m,'all3',keys,chosen||destination(mediaFile(m,keys[0]).name,keys.length>1||!!retry&&retry.transport!=='file'),retry,e=>mediaFile(m,e.key),null,keys.length<3)}
 async function saveVisible(){const v=visibleMedia();if(!v)throw Error('현재 파일 주소 없음');const slot=routeId()?.code===v.code?carouselUrlSlot():null,stem='IG_'+safe(v.code)+'_screen_'+(slot||zipCrc32(new TextEncoder().encode(v.url.split('?')[0])).toString(16));return saveOne(v,null,'visible',{name:stem+'.'+(v.video?'mp4':ext('',v.url)),label:v.video?'영상':'사진',async get(){const {blob,suffix,audio}=await verifiedMedia(visibleModel(v),v.video);return {blob,name:stem+'.'+suffix,partial:v.video&&!audio,note:'원본 품질 미확인'+(v.video&&!audio?' · 오디오 트랙 없음':'')}}})}
 function openMediaUrl(url){if(!/^https:\/\//i.test(url||''))throw Error('파일 주소 없음');const a=document.createElement('a');Object.assign(a,{href:url,target:'_blank',rel:'noopener noreferrer'});a.click()}
 function openVisible(){openMediaUrl(visibleMedia()?.url)}
@@ -434,7 +434,7 @@ function outputActions(){return [btn('전체 복사',()=>copyPostMaterial('all')
 function textPanel(){
  const r=researchRecord(),id=currentId(),off=!!saveScope||!!commentJob,has=!!(id&&(r.caption!=null||r.comments||currentRecord()||pickerModel()||visibleModel())),a=commentActivity?.code===id?.code?commentActivity:null;
  const line=(title,tag,...actions)=>box('taskrow',h('span',title),h('small',tag),actions),copy=k=>btn('복사',()=>copyPostMaterial(k));
- return [h('div',line('본문',r.caption!=null?r.captionSource==='original'?'원문 확보':'화면 확보':'미확보',r.caption!=null?copy('caption'):btn('가져오기',()=>{screenSnapshot(id,true);if(researchRecord().caption==null)notify('본문을 펼친 뒤 다시 시도하세요.')},off||!id)),r.caption?fold(r.caption.replace(/\s+/g,' ').slice(0,48)+(r.caption.length>48?'…':''),()=>p(r.caption),'caption'):null,line('댓글',(r.comments?.rows?.length||0)+'/'+(currentRecord()?.comments??'?')+'개'+(r.comments?.hasMore?' 일부':''),r.comments?.rows?.length?copy('comments'):null,btn(r.comments?'추가 조회':'수집',collectComments,off||!id)),commentOptions(off),r.comments?fold('댓글 원문 · '+(r.comments.replyCoverage||'답글 범위 미확인'),()=>p(commentMaterial(r.comments)||'확보한 댓글 없음'),'comments'):null,h('small','확보된 댓글 기준 정렬'),a&&a.state!=='running'?p([a.message,a.detail].filter(Boolean).join(' · ')):null),has?outputActions():null]
+ return [h('div',line('본문',r.caption!=null?r.captionSource==='original'?'원문 확보':'화면 확보':'미확보',r.caption!=null?copy('caption'):btn('가져오기',()=>{screenSnapshot(id,true);if(researchRecord().caption==null)notify('본문을 펼친 뒤 다시 시도하세요.')},off||!id)),r.caption?fold(r.caption.replace(/\s+/g,' ').slice(0,48)+(r.caption.length>48?'…':''),()=>p(r.caption),'caption'):null,line('댓글',(r.comments?.rows?.length||0)+'/'+(currentRecord()?.comments??'?')+'개'+(r.comments?.hasMore?' 일부':''),r.comments?.rows?.length?copy('comments'):null,btn(r.comments?'다시 수집':'수집',collectComments,off||!id)),commentOptions(off),r.comments?fold('댓글 원문 · '+(r.comments.replyCoverage||'답글 범위 미확인'),()=>p(commentMaterial(r.comments)||'확보한 댓글 없음'),'comments'):null,h('small','확보된 댓글 기준 정렬'),a&&a.state!=='running'?p([a.message,a.detail].filter(Boolean).join(' · ')):null),has?outputActions():null]
 }
 function metrics(rec){if(!rec)return '';const v=metricValues(rec);return metricDefs.filter(([k])=>v[k]).map(([k,t])=>t+' '+v[k]).join(' · ')}
 function info(){
