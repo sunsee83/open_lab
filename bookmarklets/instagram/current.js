@@ -186,7 +186,7 @@ function sortedComments(rows,sort){const k=sort==='likes'?'likes':'createdAt';re
 async function collectComments(){
  const id=currentId(),code=id?.code,limit=commentLimit,sort=commentSort;
  const mediaPk=m=>String(m?.item?.pk||m?.item?.id||'').split('_')[0];let pk=mediaPk(currentModel());
- if(!code||saveScope||commentJob)return;const job=commentJob={code,cancelled:false,requests:new Set()};
+ if(!code||saveScope||commentJob)return;if(sheet)delete sheet.dataset.message;const job=commentJob={code,cancelled:false,requests:new Set()};
  const seen=new Map();let omitted=false;const add=x=>{if(!x)return;const k=commentKey(x);if(seen.has(k))seen.set(k,mergeComments([seen.get(k)],[x])[0]);else if(seen.size<limit)seen.set(k,x);else omitted=true};
  let cursor='',more=true,error='',source='screen';
  commentStatus(code,'running','댓글 확인 중');
@@ -319,7 +319,7 @@ async function makeStoredZip(files){
  return new Blob([...local,...central,header(22,[[0,0x06054b50,4],[8,files.length],[10,files.length],[12,size,4],[16,offset,4]])],{type:'application/zip'})
 }
 function activitySet(kind,state,message,detail=''){if(!destroyed&&(!saveScope||saveScope.code===currentId()?.code&&saveScope.generation===surfaceGeneration&&saveScope.signature===surfaceSignature())){Object.assign(activity,{kind,state,message,detail});if(state==='running')updateNotice();else renderSheet()}}
-async function withSave(fn,code=currentId()?.code){if(saveScope||commentJob)return;saveScope={code,generation:surfaceGeneration,signature:surfaceSignature(),requests:new Set(),cancelled:false};renderSheet();try{return await fn()}finally{saveScope=null;pump();renderSheet()}}
+async function withSave(fn,code=currentId()?.code){if(saveScope||commentJob)return;if(sheet)delete sheet.dataset.message;saveScope={code,generation:surfaceGeneration,signature:surfaceSignature(),requests:new Set(),cancelled:false};renderSheet();try{return await fn()}finally{saveScope=null;pump();renderSheet()}}
 function cancelSave(){if(saveScope){saveScope.cancelled=true;for(const c of saveScope.requests)c.abort();activitySet(activity.kind,'running','취소 중')}}
 async function saveTask(kind,label,fn){activitySet(kind,'running',label+' 저장 중');try{return await fn()}catch(e){if(e.name==='AbortError')activitySet(kind,'partial','작업 취소','이미 확보한 파일은 유지됩니다.');else activitySet(kind,'error',label+' 저장 실패',e.message||String(e));throw e}}
 const resultLabel=d=>d.kind==='archive'?'다운로드 준비 완료':d.kind==='default'?'다운로드 요청':'저장 완료';
@@ -356,7 +356,7 @@ async function repairFolder(code=currentId()?.code){const h=await chooseDir();re
 const metricKeys=[...countKeys,'postedAt'];
 const bundleText=(name,x,json=false)=>({name,blob:new Blob([json?JSON.stringify(x,null,2):String(x??'')],{type:json?'application/json':'text/plain;charset=utf-8'})});
 function postMaterial(id=currentId()){
- if(!id?.code)throw Error('게시물 없음');const code=id.code,r=metricStore[code],original=currentModel(id),m=fullCarousel(original)?original:screenAlbums.get(code)||original||(id.code===currentId()?.code?visibleModel():null),media=m?{type:m.type,source:m.screen?'screen':'original',complete:fullCarousel(m)||m.type!=='carousel'&&!m.screen,expected:m.type==='carousel'?expectedSlides(m):1,items:(m.type==='carousel'?m.children:[m.item]).map((x,i)=>({index:i+1,type:isVideo(x)?'video':'photo',identity:slideFingerprint(x)}))}:null;
+ if(!id?.code)throw Error('게시물 없음');const code=id.code,r=metricStore[code],original=currentModel(id),m=pickerModel(id)||(id.code===currentId()?.code?visibleModel():null),media=m?{type:m.type,source:m.screen?'screen':'original',complete:fullCarousel(m)||m.type!=='carousel'&&!m.screen,expected:m.type==='carousel'?expectedSlides(m):1,items:(m.type==='carousel'?m.children:[m.item]).map((x,i)=>({index:i+1,type:isVideo(x)?'video':'photo',identity:slideFingerprint(x)}))}:null;
  const {caption,captionSource,hashtags,mentions,comments,updatedAt}=researchStore[code]||{};return {caption,captionSource,hashtags,mentions,comments,updatedAt,code,url:'https://www.instagram.com/'+id.kind+'/'+code+'/',username:[original?.username,r?.username,m?.username].find(x=>x&&x!=='unknown'),metrics:r?Object.fromEntries(metricKeys.filter(k=>r[k]!=null).map(k=>[k,r[k]])):null,metricSources:r?.sources,analysis:r?deriveMetric(r):null,media}
 }
 function commentMaterial(c){const head=x=>[x.username?'@'+x.username:'',x.likes!=null?'좋아요 '+x.likes:'',x.createdAt?new Date(x.createdAt).toLocaleString():''].filter(Boolean).join(' · ');return (c?.rows||[]).map(x=>[head(x),x.text,...(x.replies||[]).map(y=>'↳ '+head(y)+'\n'+y.text)].filter(Boolean).join('\n')).join('\n\n')}
@@ -394,7 +394,7 @@ const dl=(t,f,d,code)=>Object.assign(btn(t,()=>withSave(f,code),d||saveScope||co
 function fold(t,f,key=t){const e=h('details',h('summary',t),h('div'));e.dataset.key=key;e.ontoggle=()=>{if(e.open&&!e.lastChild.hasChildNodes())e.lastChild.append(f())};return e}
 const toggle=(s,k)=>s.has(k)?s.delete(k):s.add(k);
 function fullCarousel(m){return m?.type==='carousel'&&m.children?.length>1&&m.children.length===expectedSlides(m)}
-function pickerModel(){const m=currentModel(),a=screenAlbums.get(currentId()?.code);return fullCarousel(m)||!a?m:a}
+function pickerModel(id=currentId()){const m=currentModel(id),a=screenAlbums.get(id?.code);return fullCarousel(m)||!a?m:a}
 function selectItems(state,m,keys,signature,defaults=keys){return state?.code===m.code&&state.signature===signature?state:{code:m.code,signature,indexes:new Set(defaults)}}
 function albumSelection(m){return (slideSelection=selectItems(slideSelection,m,[...m.children.keys()],m.children.map(slideFingerprint).join('|'),[])).indexes}
 function videoChoices(m){
@@ -452,7 +452,7 @@ const tabs=[['media','미디어'],['content','텍스트'],['summary','정보']];
 let renderQueued=false;
 function renderSheet(){if(!destroyed&&sheet&&!sheet.hidden&&!renderQueued){renderQueued=true;queueMicrotask(drawSheet)}}
 function cancelComment(){if(commentJob){commentJob.cancelled=true;for(const c of commentJob.requests)c.abort();commentStatus(commentJob.code,'running','댓글 수집 취소 중')}}
-function noticeModel(){const running=commentActivity?.code===currentId()?.code&&commentActivity?.state==='running',a=running?commentActivity:sheetView==='media'||saveScope||['material','bundle'].includes(activity.kind)?activity:null;return {text:sheet.dataset.message||[a?.message,a?.detail].filter(Boolean).join(' · '),cancel:saveScope&&!saveScope.cancelled?cancelSave:running&&commentJob&&!commentJob.cancelled?cancelComment:null}}
+function noticeModel(){const running=commentActivity?.code===currentId()?.code&&commentActivity?.state==='running',a=running?commentActivity:sheetView==='media'||saveScope||['material','bundle'].includes(activity.kind)?activity:null,t=[a?.message,a?.detail].filter(Boolean).join(' · ');return {text:(saveScope||running?t:'')||sheet.dataset.message||t,cancel:saveScope&&!saveScope.cancelled?cancelSave:running&&commentJob&&!commentJob.cancelled?cancelComment:null}}
 function noticeNode(){const {text,cancel}=noticeModel();return text||cancel?box('notice',h('span',text),cancel?btn('취소',cancel):null):null}
 function updateNotice(){if(!sheet||sheet.hidden)return;const old=sheet.querySelector('.notice'),{text,cancel}=noticeModel();if(!old){const next=noticeNode();if(next)sheet.querySelector('main')?.after(next);return}if(!text&&!cancel){old.remove();return}old.firstChild.textContent=text;const b=old.querySelector('button');if(cancel&&!b)old.append(btn('취소',cancel));else if(!cancel)b?.remove()}
 function drawSheet(){
