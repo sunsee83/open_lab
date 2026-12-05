@@ -17,6 +17,8 @@ const host=createServer((req,res)=>{
  if(req.url==='/image.jpg'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(image);}
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
  if(/^\/p\/(NATIVE|TRUNCATED|SHORT)\/\?/.test(req.url))return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}.root{position:relative;width:100%;height:270px}.scroller{display:block;overflow:auto;width:100%;height:250px}ul{display:flex;list-style:none;padding:0;margin:0}li{flex:0 0 100%;height:250px}li img{width:100%;height:250px}.prev,.next{position:absolute;top:104px}.prev{left:12px}.next{right:12px}</style><main><div class="root"><div class="scroller" role="presentation"><ul>'+[1,2,3].map(i=>'<li><img alt="현재 게시물 사진 '+i+'" src="https://scontent.qa.cdninstagram.com/'+i+'.jpg"></li>').join('')+'</ul></div><button class="prev" aria-label="Go back">‹</button><button class="next" aria-label="Next">›</button></div></main><script>let i=Number(new URLSearchParams(location.search).get("img_index")||1);const sc=document.querySelector(".scroller"),p=document.querySelector(".prev"),n=document.querySelector(".next");const go=(j)=>{i=j;sc.scrollLeft=sc.clientWidth*(i-1);history.replaceState(null,"","?img_index="+i);p.hidden=i===1;n.hidden=i===3||(location.pathname.includes("SHORT")&&i===2)};p.onclick=()=>go(i-1);n.onclick=()=>go(i+1);go(i);</script><script src="/current.js"></script>');
+ if(req.url==='/explore/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>main{display:flex;gap:2px}a{width:30%;height:260px}img{width:100%;height:100%}</style><main><a href="/reel/TALL/"><img src="/image.jpg"></a><a href="/p/A/"><img src="/image.jpg"></a></main><script src="/current.js"></script>');
+ if(req.url==='/reels/?unknown=1')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}video{width:100%;height:550px;background:#222}</style><main><section><video></video><div><button aria-label="Like"><svg></svg></button><span>259</span></div><button aria-label="Comment"></button></section></main><script src="/current.js"></script>');
  if(req.url==='/reels/')return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}section{position:absolute;inset:85px 0 auto;min-height:420px}video{width:100%;height:410px;background:#444}#near{top:-510px}#near video{height:670px}</style><main><section id="near"><a href="/sample/reel/Rwrong/">다른 릴스</a><video></video></section><section id="active"><a href="/sample/reel/R/">보고 있는 릴스</a><video></video></section></main><script src="/current.js"></script>`);
  if(req.url==='/p/MISSING/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main>미디어 없는 테스트 게시물</main><script src="/current.js"></script>');
  if(req.url==='/sample/reel/R/')return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}video{width:100%;height:490px;background:#111}aside{position:fixed;right:10px;bottom:86px}button{width:44px;height:44px}</style><main><video controls></video><aside><button aria-label="Share">S</button></aside></main><script src="/current.js"></script>');
@@ -70,9 +72,10 @@ try{
   if(w===320){
    await page.setViewportSize({width:320,height:560});await open('/p/LONG/');await button('전체 다운로드').waitFor();
    const before=await button('전체 다운로드').boundingBox();await box.getByRole('button',{name:/^12번 사진/}).tap();
-   const active=await button('선택 1개 저장').boundingBox();assert.ok(Math.abs(active.y-before.y)<=1);await page.screenshot({path:join(output,w+'-selected.png')});
+   const active=await button('선택 1개 저장').boundingBox();assert.ok(Math.abs(active.y-before.y)<=1);assert.ok(await button('전체 다운로드').isVisible());assert.ok(await box.locator('footer').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await page.screenshot({path:join(output,w+'-selected.png')});
    await verify(await save(()=>button('선택 1개 저장').tap()),'_12.jpg',slideBytes(12));
    await status('1개 다운로드 요청');
+   await button('텍스트').tap();const txt=await save(()=>button('TXT').tap());const txtPath=join(output,'korean.txt');await txt.saveAs(txtPath);const bytes=await readFile(txtPath);assert.deepEqual([...bytes.subarray(0,3)],[239,187,191]);assert.ok(bytes.subarray(3).toString('utf8').includes('신청은 12000원이에요.'));await button('정보').tap();assert.equal(await box.locator('.notice').filter({hasText:'텍스트 다운로드 요청'}).count(),0);
   }else{
    await button('개별').tap();await box.getByRole('button',{name:/^2번 사진/}).tap();await box.getByRole('button',{name:/^5번 사진/}).tap();
    failed=true;await verify(await save(()=>button('선택 2개 저장').tap()),'_02.jpg',slideBytes(2));
@@ -95,6 +98,8 @@ try{
    assert.deepEqual(files.map(d=>d.suggestedFilename().split('.').pop()).sort(),['jpg','m4a','mp4']);
    for(const d of files)await verify(d,d.suggestedFilename().split('.').pop(),d.suggestedFilename().endsWith('.mp4')?reelFixture:d.suggestedFilename().endsWith('.m4a')?audioFixture:slideBytes(1));
    page.off('download',collect);await page.screenshot({path:join(output,w+'-video.png')});
+   await open('/explore/');await button('링크로 열기').waitFor();assert.ok(await page.locator('a[href="/reel/TALL/"] .ri98-card-ui button').isVisible());await page.screenshot({path:join(output,w+'-explore.png')});
+   await open('/reels/?unknown=1');await button('링크로 열기').waitFor();await button('정보').tap();assert.ok(await box.getByText('259',{exact:true}).isVisible());await page.screenshot({path:join(output,w+'-reel-unknown.png')});
   }
   measures.push({width:w,ok:true});await ctx.close();
  }
