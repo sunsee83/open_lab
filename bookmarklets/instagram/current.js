@@ -129,7 +129,7 @@ function flushMetrics(){if(metricWriteTimer!==null){clearTimeout(metricWriteTime
 function scheduleMetricWrite(){if(metricWriteTimer===null)metricWriteTimer=later(()=>{metricWriteTimer=null;writeStorage(DATAKEY,JSON.stringify(metricStore))},500)}
 function embeddedObjects(){const items=[];let budget=2500000;for(const e of document.querySelectorAll('script[type="application/json"]')){const t=e.textContent;if(t.length>budget)continue;budget-=t.length;let c=embeddedIndex.get(e);if(c?.text!==t){try{c={text:t,items:[...objectWalk(JSON.parse(t),null,100,true)].filter(x=>mediaIdentity(x)&&(hasMedia(x)||hasCounts(x)))}}catch{c={text:t,items:[]}}embeddedIndex.set(e,c);ingestItems(c.items,'embedded')}items.push(...c.items)}return items}
 // Read existing page responses only; this observer makes no requests.
-function isFeedResponse(raw){try{const u=new URL(raw,location.origin);return u.origin===location.origin&&(/^\/graphql\/query\/?$/.test(u.pathname)||/^\/api\/v1\/(?:feed|clips|media|explore|profile)(?:\/|$)/.test(u.pathname)&&!/(?:\/comments|\/likers|\/followers|\/following|\/direct|\/inbox)(?:\/|$)/.test(u.pathname))}catch{return false}}
+function isFeedResponse(raw){try{const u=new URL(raw,location.origin);return u.origin===location.origin&&(/^\/(?:graphql\/query|api\/graphql)\/?$/.test(u.pathname)||/^\/api\/v1\/(?:feed|clips|media|explore|profile)(?:\/|$)/.test(u.pathname)&&!/(?:\/comments|\/likers|\/followers|\/following|\/direct|\/inbox)(?:\/|$)/.test(u.pathname))}catch{return false}}
 function ingestItems(items,source='page'){
  let changed=false;
  for(const x of items){const code=mediaIdentity(x);if(!/^[\w-]+$/.test(code)||!hasMedia(x)&&!hasCounts(x))continue;
