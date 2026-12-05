@@ -70,25 +70,25 @@ try{
   if(w===320){
    await page.setViewportSize({width:320,height:560});await open('/p/LONG/');await button('전체 다운로드').waitFor();
    const before=await button('전체 다운로드').boundingBox();await box.getByRole('button',{name:/^12번 사진/}).tap();
-   const active=await button('선택 1개').boundingBox();assert.ok(Math.abs(active.y-before.y)<=1);
-   await verify(await save(()=>button('선택 1개').tap()),'_12.jpg',slideBytes(12));
+   const active=await button('선택 1개 저장').boundingBox();assert.ok(Math.abs(active.y-before.y)<=1);
+   await verify(await save(()=>button('선택 1개 저장').tap()),'_12.jpg',slideBytes(12));
    await status('1개 다운로드 요청');
   }else{
    await button('개별').tap();await box.getByRole('button',{name:/^2번 사진/}).tap();await box.getByRole('button',{name:/^5번 사진/}).tap();
-   failed=true;await verify(await save(()=>button('선택 2개').tap()),'_02.jpg',slideBytes(2));
+   failed=true;await verify(await save(()=>button('선택 2개 저장').tap()),'_02.jpg',slideBytes(2));
    await status('1개 미완료');failed=false;
    await verify(await save(()=>button('1개 재시도').tap()),'_05.jpg',slideBytes(5));
    await status('2개 다운로드 요청');
-   await button('ZIP').tap();const zip=await save(()=>button('전체 다운로드').tap());assert.ok(zip.suggestedFilename().endsWith('_전체.zip'));await zip.saveAs(join(output,'whole.zip'));
+   await button('전체 선택').tap();await button('선택 해제').tap();await button('ZIP').tap();const zip=await save(()=>button('전체 다운로드').tap());assert.ok(zip.suggestedFilename().endsWith('_전체.zip'));await zip.saveAs(join(output,'whole.zip'));
    await status('ZIP 다운로드 요청');
    await open('/sample/p/DOM/');await button('현재 사진 다운로드').waitFor();
    await verify(await save(()=>button('현재 사진 다운로드').tap()),'.jpg',slideBytes(1));
    await page.evaluate(()=>{let picks=0;window.qaWrites=[];window.showDirectoryPicker=async()=>{const stale=++picks===1;return {name:'folder',queryPermission:async()=> 'granted',getFileHandle:async name=>({createWritable:async()=>({write:async b=>window.qaWrites.push({name,bytes:[...new Uint8Array(await b.arrayBuffer())]}),close:async()=>{if(stale)throw new DOMException('disk changed','InvalidStateError')},abort:async()=>{}})})}}});
-   await button('⚙').tap();await button('폴더').tap();await button('⚙').tap();
+   await button('설정').tap();await button('폴더').tap();await button('설정').tap();
    await button('현재 사진 다운로드').tap();await status('사진 저장 실패');
    await button('폴더 복구').tap();await status('1개 파일 저장 완료');
    const writes=await page.evaluate(()=>window.qaWrites);assert.equal(writes.length,2);assert.equal(writes[0].name,writes[1].name);assert.deepEqual(Buffer.from(writes[1].bytes),slideBytes(1));
-   await button('⚙').tap();await button('브라우저').tap();await button('⚙').tap();
+   await button('설정').tap();await button('브라우저').tap();await button('설정').tap();
    await open('/sample/reel/R/');await button('모두 다운로드').waitFor();await button('개별').tap();
    const files=[],collect=d=>files.push(d);page.on('download',collect);await button('모두 다운로드').tap();await status('3개 다운로드 요청');
    for(let i=0;i<24&&files.length<3;i++)await new Promise(r=>setTimeout(r,75));
