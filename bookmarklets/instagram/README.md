@@ -1,4 +1,4 @@
-# Instagram RI — v0.9.43
+# Instagram RI — v0.9.44
 
 ## 사용
 - 기존 북마크에서 실행 후 설정 → 업데이트.
