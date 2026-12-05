@@ -170,3 +170,18 @@ test('embedded reel identity requires one exact playing CDN URL',()=>{
  assert.equal(h.a.embeddedReelId({currentSrc:u}).code,'AAAAA');assert.equal(h.a.embeddedReelId({currentSrc:u+'?other=1'}),null);
  script.textContent=JSON.stringify({items:[item('AAAAA'),item('BBBBB')]});assert.equal(h.a.embeddedReelId({currentSrc:u}),null);
 });
+
+test('views and shares are read independently from original metadata and retain exact field sources',async()=>{
+ const h=make(async()=>{const n=h.calls();return json(n===1?{data:{items:[media('A')]}}:{data:{items:[{code:'A',metrics:{shareCount:72},video_metrics:{viewCount:2300}},{code:'B',share_count:999999}]}})});
+ await h.a.resolve('A','reel',true,true);const r=h.a.metricStore.A;
+ assert.equal(r.views,2300);assert.equal(r.shares,72);assert.equal(r.reposts,0);assert.equal(r.sources.shares.field,'metrics.shareCount');assert.equal(h.a.metricStore.B,undefined);
+ const q=make(async()=>json({items:[{code:'A',view_count:123,share_count:0}]}));await q.a.resolve('A','reel',true,true);assert.equal(q.a.metricStore.A.views,123);assert.equal(q.a.metricStore.A.shares,0);assert.equal(q.a.cache.has('A'),false);
+});
+test('native labeled views and shares are recognized, unlike unlabeled or ambiguous counts',()=>{
+ const h=make(),el=(label,text='',testid='')=>({getAttribute:k=>k==='aria-label'?label:k==='data-testid'?testid:null,querySelectorAll:()=>[],textContent:text});
+ const nodes=[el('조회수 1.2만'),el('공유 54'),el('재게시 9'),el('좋아요 259'),el('','123','unrelated-count'),el('Share')];
+ const root={querySelectorAll:q=>q==='header a[href]'?[]:nodes,querySelector:()=>null};const r=h.a.nativeMetrics('A',root);
+ assert.equal(r.views,12000);assert.equal(r.shares,54);assert.equal(r.reposts,9);assert.equal(r.likes,259);assert.equal(r.comments,undefined);
+ const noShares=h.a.nativeMetrics('A',{...root,querySelectorAll:q=>q==='header a[href]'?[]:[el('Share'),el('Repost 11')]});assert.equal(noShares.shares,undefined);assert.equal(noShares.reposts,11);
+ const separate=h.a.metricFromItem({code:'A',reshare_count:20,share_count:3,repost_count:2},'A','reel');assert.equal(separate.shares,3);assert.equal(separate.reposts,2);
+});
