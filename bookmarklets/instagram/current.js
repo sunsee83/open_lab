@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const K='__RISAVE100',V='1.4.6';
+const K='__RISAVE100',V='1.4.7';
 const BRIDGE_URL='https://raw.githack.com/sunsee83/open_lab/403e631f2c684c9f789d266924312a0f9bd92b65/bookmarklets/instagram/bridge-stable.svg';
 const OCR_SEQUENCE_URL='https://raw.githack.com/sunsee83/open_lab/4fb197d397c41495517af46b5155212955594c6c/bookmarklets/instagram/bridge-stable.svg';
 const DB='ri-bookmarklet',STORE='handles',DIRKEY='instagram-download-dir',MODEKEY='riSaveMode',DATAKEY='riMetricsV1';
@@ -23,7 +23,6 @@ const MULTI_KEY='riMultiDownload';let multiDownload=readStorage(MULTI_KEY)==='in
 let workers=0,surfaceFrame=null,renderTarget;
 const activity={kind:'',state:'idle',message:'',detail:''};
 const safe=s=>String(s||'x').replace(/[^\w-]/g,'_').slice(0,40);
-const err=e=>`${e?.name||'Error'}: ${e?.message||e||''}`;
 const POST_LINKS='a[href*="/reel/"],a[href*="/reels/"],a[href*="/p/"],a[href*="/tv/"]';
 const metricDefs=[['views','조회'],['likes','좋아요'],['comments','댓글'],['reposts','재게시'],['shares','공유'],['er','반응률'],['growth','24시간 변화'],['multiple','기존 게시물 대비'],['date','게시일']];
 
@@ -130,52 +129,36 @@ function pump(){if(destroyed||document.hidden||!autoLookup||saveScope||workers||
 function observedTime(v){if(!v)return 0;const n=Number(v),t=Number.isFinite(n)?n*(n<1e12?1000:1):Date.parse(v);return Number.isFinite(t)&&t>0?t:0}
 function scalarNum(x){if(x&&typeof x==='object')x=x.count??x.value;return x==null||typeof x==='boolean'||typeof x==='object'||!String(x).trim()||!Number.isFinite(+x)||+x<0?undefined:+x}
 const countKeys=['views','likes','comments','reposts','shares'];
-const countAliases=['play_count ig_play_count video_play_count video_view_count view_count clips_play_count reel_view_count media_view_count views plays','like_count likes_count likes likeCount edge_media_preview_like edge_liked_by','comment_count comments_count comments commentCount edge_media_to_comment edge_media_to_parent_comment','repost_count reshare_count reposts_count reposts repostCount','share_count shares_count shareCount send_count'];
+const countAliases=['play_count ig_play_count video_play_count video_view_count view_count clips_play_count reel_view_count media_view_count views plays','like_count likes_count likes likeCount edge_media_preview_like edge_liked_by','comment_count comments_count comments commentCount edge_media_to_comment edge_media_to_parent_comment','repost_count reshare_count reposts_count reposts repostCount','share_count shares_count shareCount send_count'].map(x=>x.split(' '));
 function metricFromItem(item,code,kind){
- const values={},now=Date.now();
- for(const x of objectWalk(item,['metrics','statistics','insights','counts','clips_metadata','media','node'],3)){if(mediaIdentity(x)&&mediaIdentity(x)!==code)continue;countKeys.forEach((k,i)=>{if(values[k]===undefined)values[k]=countAliases[i].split(' ').map(n=>scalarNum(x[n])).find(n=>n!==undefined)})}
- const t=observedTime(item.taken_at??item.taken_at_timestamp??item.date??item.created_at);
- return {shortcode:code,username:usernameOf(item),type:mediaType(item),kind,postedAt:t?new Date(t).toISOString().slice(0,10):'',postedAtMs:t,apiAt:now,updatedAt:now,source:'api',...values}
+ const values={},now=Date.now();for(const x of objectWalk(item,['metrics','statistics','insights','counts','clips_metadata','media','node'],3)){if(mediaIdentity(x)&&mediaIdentity(x)!==code)continue;countKeys.forEach((k,i)=>{if(values[k]===undefined)values[k]=countAliases[i].map(n=>scalarNum(x[n])).find(n=>n!==undefined)})}
+ const t=observedTime(item.taken_at??item.taken_at_timestamp??item.date??item.created_at);return {shortcode:code,username:usernameOf(item),type:mediaType(item),kind,postedAt:t?new Date(t).toISOString().slice(0,10):'',postedAtMs:t,apiAt:now,updatedAt:now,source:'api',...values}
 }
 const snapshotValid=x=>x?.source==='api'&&Number.isFinite(x.t)&&Number.isFinite(x.v)&&x.v>=0;
 function persistMetric(r){
- if(destroyed||!r?.shortcode)return;const old=metricStore[r.shortcode]||{},x=old.schema===2?{...old,sources:{...old.sources}}:{shortcode:r.shortcode,schema:2,sources:{}};
+ if(!r?.shortcode||destroyed)return;const old=metricStore[r.shortcode]||{},x=old.schema===2?old:{shortcode:r.shortcode,schema:2,sources:{}};
  for(const k of ['username','type','kind','postedAt','postedAtMs','updatedAt','apiAt','nativeAt'])if(r[k]&&r[k]!=='unknown')x[k]=r[k];
  for(const k of countKeys){const n=scalarNum(r[k]);if(n!==undefined&&!(r.source==='native'&&x[k]!==undefined&&x.sources[k]?.source!=='native')){x[k]=n;x.sources[k]={source:r.source,at:r.apiAt||r.nativeAt||Date.now()}}}
- x.history=(old.history||[]).filter(y=>snapshotValid(y)&&Date.now()-y.t<=14*86400000);
- if(r.source==='api'&&scalarNum(r.views)!==undefined){const t=x.viewsAt=r.apiAt||Date.now(),last=x.history.at(-1);if(!last||t-last.t>=1800000||last.v!==r.views)x.history.push({t,v:r.views,source:'api'})}
+ x.history=(old.history||[]).filter(y=>snapshotValid(y)&&Date.now()-y.t<=14*86400000);if(r.source==='api'&&scalarNum(r.views)!==undefined){const t=x.viewsAt=r.apiAt||Date.now(),last=x.history.at(-1);if(!last||t-last.t>=1800000||last.v!==r.views)x.history.push({t,v:r.views,source:'api'})}
  x.history=x.history.slice(-700);metricStore[r.shortcode]=x;writeStorage(DATAKEY,JSON.stringify(metricStore));return x
 }
 function deriveMetric(r){
  if(!r)return {};let er,growth,multiple;const now=Date.now(),v=scalarNum(r.views),at=r.viewsAt||0,ks=countKeys.slice(0,4),obs=ks.map(k=>r.sources?.[k]),times=obs.map(x=>x?.at);
  if(v>0&&ks.every(k=>scalarNum(r[k])!==undefined)&&obs.every(x=>x&&['api','native'].includes(x.source)&&x.at>0&&x.at<=now)&&Math.max(...times)-Math.min(...times)<=CACHE_MS)er=(+r.likes+ +r.comments+ +r.reposts)/v*100;
- const age=x=>(at-x.t)/3600000,best=(r.history||[]).filter(x=>snapshotValid(x)&&x.v>0&&age(x)>=18&&age(x)<=32).sort((a,b)=>Math.abs(age(a)-24)-Math.abs(age(b)-24))[0];
- if(best&&at<=now&&now-at<CACHE_MS&&v>=best.v)growth=(v-best.v)/best.v*100;
- const posted=x=>Number(x.postedAtMs)||Date.parse(x.postedAt)||0,owner=x=>String(x.username||'').toLowerCase();
- const peers=owner(r)&&owner(r)!=='unknown'&&v>0?Object.values(metricStore).filter(x=>x.schema===2&&owner(x)===owner(r)&&x.shortcode!==r.shortcode&&x.views>0&&posted(x)>0&&(!r.type||r.type==='unknown'||x.type===r.type)).sort((a,b)=>posted(b)-posted(a)).slice(0,20).map(x=>+x.views).sort((a,b)=>a-b):[];
- const n=peers.length,median=n>=5?(peers[Math.floor((n-1)/2)]+peers[Math.floor(n/2)])/2:null;
- if(median>0)multiple=v/median;
+ const age=x=>(at-x.t)/3600000,best=(r.history||[]).filter(x=>snapshotValid(x)&&x.v>0&&age(x)>=18&&age(x)<=32).sort((a,b)=>Math.abs(age(a)-24)-Math.abs(age(b)-24))[0];if(best&&at<=now&&now-at<CACHE_MS&&v>=best.v)growth=(v-best.v)/best.v*100;
+ const posted=x=>Number(x.postedAtMs)||Date.parse(x.postedAt)||0,owner=x=>String(x.username||'').toLowerCase(),u=owner(r),peers=u&&u!=='unknown'&&v>0?Object.values(metricStore).filter(x=>x.schema===2&&owner(x)===u&&x.shortcode!==r.shortcode&&x.views>0&&posted(x)>0&&(!r.type||r.type==='unknown'||x.type===r.type)).sort((a,b)=>posted(b)-posted(a)).slice(0,20).map(x=>+x.views).sort((a,b)=>a-b):[],n=peers.length,median=n>=5?(peers[Math.floor((n-1)/2)]+peers[Math.floor(n/2)])/2:null;if(median>0)multiple=v/median;
  return {er,growth,multiple,erApprox:obs.some(x=>x?.source==='native'),baseline:{count:n,median,type:r.type},growthBaseline:growth===undefined?null:{views:best.v,at:best.t,hours:age(best)}}
 }
-const fmtCount=v=>{const n=scalarNum(v);if(n===undefined)return '';for(const [d,u] of [[1e8,'억'],[1e4,'만'],[1e3,'K']])if(n>=d)return +(n/d).toFixed(n>=10*d?0:1)+u;return String(Math.round(n))};
-const pct=(v,plus=false)=>Number.isFinite(v)?(plus&&v>0?'+':'')+ +v.toFixed(Math.abs(v)>=10?1:2)+'%':'';
 function elementLabels(e){return [e.getAttribute('aria-label'),e.getAttribute('title'),...[...e.querySelectorAll('svg')].flatMap(x=>[x.getAttribute('aria-label'),x.querySelector('title')?.textContent])].filter(Boolean).map(x=>x.trim())}
 function cleanCount(t){const m=String(t||'').replace(/,/g,'').trim().match(/^(\d+(?:\.\d+)?)\s*(억|만|천|[kKmM])?$/);return m?Math.round(+m[1]*({억:1e8,만:1e4,천:1e3,k:1e3,m:1e6}[m[2]?.toLowerCase()]||1)):undefined}
-function nativeMetrics(root){
- const r={},bs=[...root.querySelectorAll('button,[role="button"]')].filter(x=>!ownNode(x)),label=b=>elementLabels(b).join(' ');
- const terms=[/likes?|unlike|좋아요/i,/comments?|댓글/i,/reposts?|재게시/i,/shares?|send|공유|보내기/i];
- terms.forEach((re,i)=>{const all=new Set();for(const b of bs.filter(x=>re.test(label(x)))){
- const nums=new Set(),add=t=>{const n=cleanCount(t);if(n!==undefined)nums.add(n)};add(b.textContent);for(const x of label(b).matchAll(/(?:^|\s)([\d,.]+\s*(?:억|만|천|[kKmM])?)(?=\s|$)/g))add(x[1]);
- for(let x=b,j=0;!nums.size&&x.parentElement&&j<2;x=x.parentElement,j++){const p=x.parentElement,y=x.nextElementSibling;if(y&&!y.matches('button,[role="button"]')&&!y.querySelector('button,[role="button"],svg'))add(y.textContent);if(bs.some(z=>z!==b&&!b.contains(z)&&!z.contains(b)&&p.contains(z)&&label(z)))break;add(p.textContent)}
- if(nums.size===1)all.add([...nums][0])}if(all.size===1)r[countKeys[i+1]]=[...all][0]});
- const t=Date.parse(root.querySelector('time[datetime]')?.getAttribute('datetime'));if(Number.isFinite(t))Object.assign(r,{postedAt:new Date(t).toISOString().slice(0,10),postedAtMs:t});return r
-}
 function mergeNative(code,root,force=false){
- if(destroyed||!code||!root||ownNode(root))return;const now=Date.now(),old=metricStore[code]||{};if(!force&&now-(nativeReadAt.get(code)||0)<3000)return;
- nativeReadAt.set(code,now);if(nativeReadAt.size>300)nativeReadAt.delete(nativeReadAt.keys().next().value);
- const n=nativeMetrics(root);if(Object.keys(n).some(k=>n[k]!==old[k]&&(!old.sources?.[k]||old.sources[k].source==='native')))persistMetric({shortcode:code,nativeAt:now,source:'native',...n})
+ if(destroyed||!code||!root||ownNode(root))return;const now=Date.now();if(!force&&now-(nativeReadAt.get(code)||0)<3000)return;nativeReadAt.set(code,now);if(nativeReadAt.size>300)nativeReadAt.delete(nativeReadAt.keys().next().value);
+ const r={shortcode:code,nativeAt:now,source:'native'},bs=[...root.querySelectorAll('button,[role="button"]')].filter(x=>!ownNode(x));
+ [/likes?|unlike|좋아요/i,/comments?|댓글/i,/reposts?|재게시/i,/shares?|send|공유|보내기/i].forEach((re,i)=>{const nums=new Set();for(const b of bs){const label=elementLabels(b).join(' ');if(!re.test(label))continue;const xs=[b.textContent,...[...label.matchAll(/(?:^|\s)([\d,.]+\s*(?:억|만|천|[kKmM])?)(?=\s|$)/g)].map(x=>x[1])],p=b.parentElement,y=b.nextElementSibling;if(y&&!y.matches('button,[role="button"]')&&!y.querySelector('button,[role="button"],svg'))xs.push(y.textContent);if(p&&!bs.some(x=>x!==b&&!b.contains(x)&&!x.contains(b)&&p.contains(x)))xs.push(p.textContent);const a=[...new Set(xs.map(cleanCount).filter(x=>x!==undefined))];if(a.length===1)nums.add(a[0])}if(nums.size===1)r[countKeys[i+1]]=[...nums][0]});
+ const t=Date.parse(root.querySelector('time[datetime]')?.getAttribute('datetime'));if(Number.isFinite(t))Object.assign(r,{postedAt:new Date(t).toISOString().slice(0,10),postedAtMs:t});
+ const old=metricStore[code]||{};if([...countKeys,'postedAt'].some(k=>r[k]!==undefined&&r[k]!==old[k]&&(!old.sources?.[k]||old.sources[k].source==='native')))persistMetric(r)
 }
-function metricValues(r){if(r?.schema!==2)r={};const d=deriveMetric(r);return {...Object.fromEntries(countKeys.map(k=>[k,fmtCount(r[k])])),er:Number.isFinite(d.er)?(d.erApprox?'≈':'')+pct(d.er):'',growth:pct(d.growth,true),multiple:d.multiple>0?'×'+ +d.multiple.toFixed(2):'',date:r.postedAt?.slice(5,10).replace('-','/')||''}}
+function metricValues(r){if(r?.schema!==2)r={};const d=deriveMetric(r),fmt=n=>{n=scalarNum(n);if(n===undefined)return '';for(const [a,u] of [[1e8,'억'],[1e4,'만'],[1e3,'K']])if(n>=a)return +(n/a).toFixed(n>=10*a?0:1)+u;return String(Math.round(n))},pct=(v,plus=false)=>Number.isFinite(v)?(plus&&v>0?'+':'')+ +v.toFixed(Math.abs(v)>=10?1:2)+'%':'';return {...Object.fromEntries(countKeys.map(k=>[k,fmt(r[k])])),er:Number.isFinite(d.er)?(d.erApprox?'≈':'')+pct(d.er):'',growth:pct(d.growth,true),multiple:d.multiple>0?'×'+ +d.multiple.toFixed(2):'',date:r.postedAt?.slice(5,10).replace('-','/')||''}}
 function currentRecord(){return metricStore[currentId()?.code]||null}
 
 // 본문·댓글·OCR·음성
@@ -350,7 +333,7 @@ async function makeStoredZip(files){
 function activitySet(kind,state,message,detail=''){if(!destroyed&&(!saveScope||saveScope.code===currentId()?.code&&saveScope.generation===surfaceGeneration&&saveScope.signature===surfaceSignature())){Object.assign(activity,{kind,state,message,detail});renderProgress(activity)}}
 function activityClear(){activitySet('','idle','')}
 async function withSave(fn,code=currentId()?.code){if(saveScope)return;saveScope={code,generation:surfaceGeneration,signature:surfaceSignature()};renderSheet();try{return await fn()}finally{saveScope=null;pump();renderSheet()}}
-async function saveTask(kind,label,fn,running=label+' 저장 중',failure=label+' 저장 실패'){activitySet(kind,'running',running);try{return await fn()}catch(e){if(e.name==='AbortError')activityClear();else activitySet(kind,'error',failure,err(e));throw e}}
+async function saveTask(kind,label,fn,running=label+' 저장 중',failure=label+' 저장 실패'){activitySet(kind,'running',running);try{return await fn()}catch(e){if(e.name==='AbortError')activityClear();else activitySet(kind,'error',failure,String(e));throw e}}
 const resultLabel=d=>d.kind==='archive'?'다운로드 준비 완료':d.kind==='default'?'다운로드 요청':'저장 완료';
 async function writeEntry(m,file,d,entry){const x=await file.get(),name=x.name||file.name;if(entry)entry.name=name;await saveBlob(x.blob,name,d,m.code);return {name,note:x.note}}
 async function saveOne(m,d,kind,file,running,failure){const chosen=d||destination(file.name);return saveTask(kind,file.label,async()=>{const d=await chosen,x=await writeEntry(m,file,d);activitySet(kind,'success',file.label+' '+resultLabel(d),x.note);return x.name},running,failure)}
@@ -382,29 +365,19 @@ function postMaterial(id=currentId()){
  return {code,url:'https://www.instagram.com/'+id.kind+'/'+code+'/',username:currentModel(id)?.username||m?.username,metrics:m?Object.fromEntries(metricKeys.map(k=>[k,m[k]])):null,metricSources:m?.sources,...Object.fromEntries(['caption','captionSource','comments','stt','ocr','ocrBatch','ocrLegacy'].map(k=>[k,r[k]??null]))}
 }
 function commentMaterial(c){return (c?.rows||[]).map(x=>[x.username?'@'+x.username:'',x.text,...(x.replies||[]).map(y=>'↳ @'+y.username+' '+y.text)].filter(Boolean).join('\n')).join('\n\n')}
-const materialLabels={caption:'본문',metrics:'게시물정보',comments:'댓글',ocr:'글자인식',stt:'음성인식'};
 function postMaterialText(p,k='all'){
  const t={source:p.url,caption:p.caption,comments:commentMaterial(p.comments),ocr:p.ocr?.text,stt:p.stt?.text};
- return k==='all'?['출처: '+p.url,p.username?'계정: @'+p.username:'',...Object.keys(materialLabels).filter(k=>t[k]).map(k=>'['+materialLabels[k]+(k==='caption'&&p.captionSource==='screen'?' · 화면':k==='comments'&&(p.comments.hasMore||p.comments.error)?' · 일부':'')+']\n'+t[k])].filter(Boolean).join('\n\n'):t[k]||''
+ return k==='all'?['출처: '+p.url,p.username?'계정: @'+p.username:'',...['caption','comments','ocr','stt'].filter(k=>t[k]).map(k=>'['+({caption:'본문',comments:'댓글',ocr:'글자',stt:'음성'})[k]+(k==='caption'&&p.captionSource==='screen'?' · 화면':k==='comments'&&(p.comments.hasMore||p.comments.error)?' · 일부':'')+']\n'+t[k])].filter(Boolean).join('\n\n'):t[k]||''
 }
-async function copyText(t){if(!t)throw Error('복사할 내용 없음');try{await navigator.clipboard.writeText(t);return}catch{}const e=document.createElement('textarea');e.value=t;e.style='position:fixed;opacity:0';e.setAttribute('data-ri-owned','');document.body.append(e);try{e.select();if(!document.execCommand('copy'))throw Error('복사 실패')}finally{e.remove()}}
-async function copyPostMaterial(k){await copyText(postMaterialText(postMaterial(),k));notify('복사 완료')}
+async function copyPostMaterial(k){const t=postMaterialText(postMaterial(),k);if(!t)throw Error('복사할 내용 없음');try{await navigator.clipboard.writeText(t)}catch{const e=document.createElement('textarea');e.value=t;e.style='position:fixed;opacity:0';e.setAttribute('data-ri-owned','');document.body.append(e);try{e.select();if(!document.execCommand('copy'))throw Error('복사 실패')}finally{e.remove()}}notify('복사 완료')}
 async function exportPostMaterial(k){const p=postMaterial(),f=bundleText(base(p)+'_자료.'+k,k==='json'?p:postMaterialText(p),k==='json');return saveOne(p,null,'material',{...f,label:'텍스트',get:()=>f})}
-async function exportData(k){
- const name='RI_'+new Date().toISOString().slice(0,10)+'.'+k,d=destination(name),cols=['shortcode','username',...metricKeys,'er','growth','multiple'],cell=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
- const rows=[cols,...Object.values(metricStore).map(r=>{const x={...r,...deriveMetric(r)};return cols.map(k=>x[k])})];
- await saveBlob(bundleText(name,k==='json'?{version:V,metrics:metricStore,research:researchStore,saveHistory}:'\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),k==='json').blob,name,await d)
-}
+async function exportData(k){const name='RI_'+new Date().toISOString().slice(0,10)+'.'+k,d=destination(name),cols=['shortcode','username',...metricKeys,'er','growth','multiple'],cell=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const rows=[cols,...Object.values(metricStore).map(r=>{const x={...r,...deriveMetric(r)};return cols.map(k=>x[k])})];await saveBlob(bundleText(name,k==='json'?{version:V,metrics:metricStore,research:researchStore,saveHistory}:'\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),k==='json').blob,name,await d)}
 async function exportBundle(){
  const p=postMaterial(),m=currentModel(),stem=base(p)+'_자료',d=destination(stem+'.zip');d.catch(()=>{});
- return saveTask('bundle','자료 ZIP',async()=>{
- const dest=await d,files=[bundleText('출처.txt',p.url)],sections={},limit=72*1024*1024,add=f=>{if(files.reduce((n,x)=>n+x.blob.size,0)+f.blob.size>limit-262144)throw Error('ZIP 용량 한도');files.push(f)};
- for(const [k,label] of Object.entries(materialLabels)){const v=p[k];if(v==null){sections[k]={state:'missing'};continue}const list=[];if(k!=='metrics')list.push(bundleText(label+'.txt',postMaterialText(p,k)));if(k!=='caption')list.push(bundleText(label+'.json',k==='ocr'?{result:v,batch:p.ocrBatch,legacy:p.ocrLegacy}:v,true));list.forEach(add);sections[k]={state:k==='comments'&&(v.error||v.hasMore)||k==='ocr'&&p.ocrBatch?.rows.filter(x=>x.state==='done').length<p.ocrBatch?.total?'partial':'included',files:list.map(x=>x.name)}}
- const n=m?.code===p.code?(m.type==='carousel'?expectedSlides(m):1):0,entries=[];
- for(let i=0;i<n;i++){live();try{const x=m.type==='carousel'?await carouselMedia(m,i):await verifiedMedia(m,m.type==='video'),name=(m.type==='carousel'?String(i+1).padStart(2,'0'):'원본')+'.'+x.suffix;add({name,blob:x.blob});entries.push({index:i+1,name,state:'included'})}catch(e){if(e.name==='AbortError')throw e;entries.push({index:i+1,state:'failed',error:e.message})}}
- sections.media={state:n&&entries.every(x=>x.state==='included')?'included':entries.some(x=>x.name)?'partial':'missing',entries};const partial=Object.values(sections).some(x=>x.state!=='included');files.push(bundleText('포함목록.json',{code:p.code,url:p.url,partial,sections},true));
- const blob=await makeStoredZip(files);if(blob.size>limit)throw Error('ZIP 용량 한도');await saveBlob(blob,stem+(partial&&dest.kind!=='file'?'_일부':'')+'.zip',dest,p.code);activitySet('bundle',partial?'partial':'success','자료 ZIP '+(dest.kind==='default'?'다운로드 요청':'저장 완료'))
- })
+ return saveTask('bundle','자료 ZIP',async()=>{const dest=await d,files=[bundleText('자료.txt',postMaterialText(p)),bundleText('자료.json',p,true)],entries=[],n=m?.code===p.code?(m.type==='carousel'?expectedSlides(m):1):0;
+ for(let i=0;i<n;i++){live();try{const x=m.type==='carousel'?await carouselMedia(m,i):await verifiedMedia(m,m.type==='video'),name=(i+1)+'.'+x.suffix;if(files.reduce((n,f)=>n+f.blob.size,0)+x.blob.size>72*1024*1024-262144)throw Error('용량 한도');files.push({name,blob:x.blob});entries.push({index:i+1,name,state:'included'})}catch(e){if(e.name==='AbortError')throw e;entries.push({index:i+1,state:'failed',error:e.message})}}
+ const sections=Object.fromEntries(['caption','metrics','comments','ocr','stt'].map(k=>[k,p[k]==null?'missing':k==='comments'&&(p.comments.hasMore||p.comments.error)||k==='ocr'&&p.ocrBatch?.rows.filter(x=>x.state==='done').length<p.ocrBatch?.total?'partial':'included']));const partial=!n||entries.some(x=>!x.name)||Object.values(sections).some(x=>x!=='included');
+ files.push(bundleText('포함목록.json',{code:p.code,url:p.url,partial,sections,media:entries},true));const blob=await makeStoredZip(files);if(blob.size>72*1024*1024)throw Error('용량 한도');await saveBlob(blob,stem+(partial&&dest.kind!=='file'?'_일부':'')+'.zip',dest,p.code);activitySet('bundle',partial?'partial':'success','자료 ZIP '+(dest.kind==='default'?'다운로드 요청':'저장 완료'))})
 }
 // 화면 구성 및 상호작용
 function h(tag,...xs){const e=document.createElement(tag);e.append(...xs.flat(Infinity).filter(x=>x!=null&&x!==false));return e}
