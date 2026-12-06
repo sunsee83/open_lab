@@ -1,4 +1,4 @@
-# Instagram RI v2.5.1 기능 및 검증 기록
+# Instagram RI v2.6.0 기능 및 검증 기록
 
 ## 게시물 식별과 수집
 
@@ -74,3 +74,9 @@
 공개 소스 대조는 Open Feed Sorter의 [플랫폼 문서](https://github.com/andreadorizza/open-feed-sorter/blob/2bd0484/docs/PLATFORM-APIS.md), [인스타그램 어댑터](https://github.com/andreadorizza/open-feed-sorter/blob/2bd0484/src/adapters/instagram.js), [응답 관찰 코드](https://github.com/andreadorizza/open-feed-sorter/blob/2bd0484/src/page/runtime/net-hooks.js), Instagram Media Saver의 [미디어 파서](https://github.com/Papan1a/instagram-media-saver/blob/405af03/extension/injected.js)를 사용했다. 확장은 문서 시작 시 페이지 실행 영역에 참여할 수 있고 브라우저 다운로드 권한을 사용할 수 있다. 북마클릿은 사용자가 실행한 시점의 문서와 이후 응답, 페이지의 파일 접근 권한을 사용한다.
 
 모의 검사는 기존 Node 회귀 검사 및 320·390px Chromium 검사를 사용한다. GitHub Actions의 두 검사 작업은 커밋 메시지에 [mobile-qa]를 넣으면 실행된다.
+
+## v2.6.0 모바일 조작 구조
+
+- 224 CSS px 고정 패널 안에 44px 탭/버튼/하단 실행 영역을 배치한다. 미디어·텍스트·설정 직접 전환, 접기 우측 상단, 실행/취소/복구 우측 하단. 미디어의 사진 번호와 선택 상태를 썸네일 위에 고정한다. 텍스트 본문/댓글 보기·복사 및 수집을 두 줄에 배치하고 상세는 동일 패널 내부에서 조회한다. 설정의 저장 위치·통계·자동조회·재확인과 추가 관리 영역을 분리한다. 저장·종료·백업 기능은 유지한다.
+- 카드 통계는 조회·재생·좋아요·댓글·공유·재게시 순으로 표현하고 미확보 안내는 시각적으로 숨기되 접근성 설명을 남긴다. 홈 피드에서 식별한 게시물에는 44px 저장 버튼을 붙이고 네이티브 버튼과 충돌하면 위치를 조정하거나 숨긴다. 릴스는 기존 RI 버튼을 유지한다. 실제 하단 내비게이션 높이를 확인해 기본 하단 여백을 늘린다.
+- 기존 모바일 검사에서 설정 캡처를 덮어쓰던 문제를 수정한다. 이번 버전의 실제 Instagram 로그인 화면 및 Galaxy Whale 검증은 미완료다.
