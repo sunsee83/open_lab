@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','embeddedObjects','pageItems','ingestItems','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart','descriptionMetrics','audioTrackFile'];
+const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','cardPreview','mediaPreview','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','embeddedObjects','pageItems','ingestItems','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart','descriptionMetrics','audioTrackFile'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},pin(target){locked=target},pinnedId,setCommentLimit(n,sort='latest'){commentLimit=n;commentSort=sort},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -214,4 +214,16 @@ test('public permalink summaries use exact, labeled counts from the header',()=>
  assert.deepEqual({...read('1.2K likes, 9 comments - sample')},{comments:9});
  assert.deepEqual({...read('1,2 likes, 2.3K comments - sample')},{});
  assert.deepEqual({...read('sample - 10 likes, 82 comments')},{});
+});
+
+test('카드 썸네일은 큰 게시물 이미지 또는 영상 포스터에서 선택한다',()=>{
+ const {a}=make(),base='https://scontent.cdninstagram.com/';
+ const media=(tagName,size,src,poster='')=>({tagName,currentSrc:base+src,poster:poster&&base+poster,getBoundingClientRect:()=>({width:size,height:size})});
+ const avatar=media('IMG',32,'avatar.jpg'),photo=media('IMG',160,'slide.jpg'),video=media('VIDEO',240,'clip.mp4','cover.jpg');
+ const preview=(...nodes)=>a.cardPreview({querySelectorAll:()=>nodes});
+ assert.equal(preview(avatar,photo),base+'slide.jpg');
+ assert.equal(preview(avatar,video),base+'cover.jpg');
+ video.poster='';
+ assert.equal(a.mediaPreview(video),'');
+ assert.equal(preview(avatar,video),'');
 });

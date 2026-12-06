@@ -79,7 +79,12 @@ try{
    await button('선택 1개 저장').waitFor();assert.deepEqual(await coords(),before);assert.ok(await button('전체 다운로드').isVisible());assert.ok(await box.locator('footer').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await page.screenshot({path:join(output,w+'-selected.png')});
    await verify(await save(()=>button('선택 1개 저장').tap()),'_12.jpg',slideBytes(12));
    await status('1개 다운로드 요청');
-   await button('텍스트').tap();const txt=await save(()=>button('TXT').tap());const txtPath=join(output,'korean.txt');await txt.saveAs(txtPath);const bytes=await readFile(txtPath);assert.deepEqual([...bytes.subarray(0,3)],[239,187,191]);assert.ok(bytes.subarray(3).toString('utf8').includes('신청은 12000원이에요.'));await button('미디어').tap();assert.equal(await box.locator('.notice').filter({hasText:'텍스트 다운로드 요청'}).count(),0);
+   await button('텍스트').tap();const txt=await save(()=>button('TXT').tap());const txtPath=join(output,'korean.txt');await txt.saveAs(txtPath);const bytes=await readFile(txtPath);assert.deepEqual([...bytes.subarray(0,3)],[239,187,191]);assert.ok(bytes.subarray(3).toString('utf8').includes('신청은 12000원이에요.'));
+   await button('댓글 수집').tap();await button('다시 수집').waitFor();
+   const commentNotice=box.locator('.notice');const commentState=await commentNotice.getAttribute('data-state');assert.ok(['error','partial','success'].includes(commentState));assert.match(await commentNotice.innerText(),/확보/);
+   await button('설정').tap();await button('텍스트').tap();assert.equal(await commentNotice.getAttribute('data-state'),commentState);
+   await save(()=>button('JSON').tap());await status('텍스트 다운로드 요청');
+   await button('미디어').tap();assert.equal(await box.locator('.notice').filter({hasText:'텍스트 다운로드 요청'}).count(),0);
   }else{
    await button('개별').tap();await box.getByRole('button',{name:/^2번 사진/}).tap();await box.getByRole('button',{name:/^5번 사진/}).tap();
    failed=true;await verify(await save(()=>button('선택 2개 저장').tap()),'_02.jpg',slideBytes(2));
