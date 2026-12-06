@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../bookmarklets/instagram');
 const source=fs.readFileSync(process.env.IG_QA_BODY||path.join(root,'current.js'),'utf8');
 const initAt=source.indexOf('\nconst runtime={');
 assert.ok(initAt>0);
-const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','embeddedObjects','pageItems','ingestItems','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart'];
+const names=['metricFromItem','persistMetric','deriveMetric','mergeNative','resolve','resolveCurrent','savePhoto','saveVideo','saveCarousel','inspectMp4','collectComments','mergeComments','saveBlob','destination','activity','withSave','saveLive','surfaceSignature','screenMediaUrl','retryBatch','postMaterial','postMaterialText','preparedDownloads','folderIssues','preparedCodes','recordSave','saveHistory','clearPreparedDownloads','cacheFile','pendingBatchItems','batchRecords','albumSelection','feedPostId','makeStoredZip','setMultiDownload','finishPrepared','materialSections','writeEntry','bundleText','streamReelId','embeddedObjects','pageItems','ingestItems','nativeMetrics','gridAnchors','embeddedReelId','missingReplies','materialPart','descriptionMetrics','audioTrackFile'];
 const exposed=`\nconst runtime={};window.audit={${names.join(',')},setCurrent(m){cache.set(m.code,m)},pin(target){locked=target},pinnedId,setCommentLimit(n,sort='latest'){commentLimit=n;commentSort=sort},cache,metricStore,researchStore,queue,failures,inFlight};})();`;
 function make(fetchImpl=async()=>json({}),seed={}){
  let now=1750000000000,calls=0,raf=0;const store=new Map(Object.entries(seed)),frames=new Map();
@@ -38,10 +38,21 @@ test('late response is cached only for its own post and cannot update a new rout
 test('carousel child and commenter likes never become parent metrics',()=>{const h=make();const r=h.a.metricFromItem({code:'A',carousel_media:[{code:'B',play_count:999,like_count:777}],comments:[{like_count:9}],owner:{like_count:8}},'A','p');assert.equal(r.views,undefined);assert.equal(r.likes,undefined)});
 test('GraphQL aggregate count keys and real zero are supported',()=>{const h=make();const r=h.a.metricFromItem({code:'A',edge_media_preview_like:{count:0},edge_media_to_parent_comment:{count:5}},'A','p');assert.equal(r.likes,0);assert.equal(r.comments,5)});
 test('exact API value survives rounded native fallback',()=>{const h=make();h.a.persistMetric(h.a.metricFromItem(media(),'A','reel'));h.a.mergeNative('A',nativeRoot('좋아요 1.2만'));assert.equal(h.a.metricStore.A.likes,12345)});
-test('24h uses verified actual observations',()=>{const h=make();h.a.persistMetric(h.a.metricFromItem(media(),'A','reel'));h.advance(24*3600000);h.a.persistMetric(h.a.metricFromItem(media('A',{play_count:1500}),'A','reel'));assert.equal(h.a.deriveMetric(h.a.metricStore.A).growth,50)});
+test('24h uses verified actual observations',()=>{const h=make();h.a.persistMetric(h.a.metricFromItem(media(),'A','reel'));h.advance(24*3600000);h.a.persistMetric(h.a.metricFromItem(media('A',{play_count:1500}),'A','reel'));assert.equal(h.a.deriveMetric(h.a.metricStore.A).growth,50);
+ const embed=make(),first=embed.context.Date.now(),snap=(n,t)=>embed.a.persistMetric({shortcode:'A',source:'embedded',observedAt:t,plays:n});
+ snap(100,first);embed.advance(86400000);snap(100,first);
+ assert.equal(embed.a.deriveMetric(embed.a.metricStore.A).growth,undefined);
+ snap(150,embed.context.Date.now());snap(100,first);
+ assert.equal(embed.a.metricStore.A.plays,150);assert.equal(embed.a.metricStore.A.history.length,2);
+ assert.equal(embed.a.deriveMetric(embed.a.metricStore.A).growth,50);
+});
 test('legacy history is excluded',()=>{const h=make();const now=h.context.Date.now();assert.equal(h.a.deriveMetric({views:1500,viewsAt:now,history:[{t:now-86400000,v:1000}]}).growth,undefined)});
 test('account baseline uses publication date, not fetch order',()=>{const h=make();for(let i=0;i<20;i++)h.a.metricStore['n'+i]={shortcode:'n'+i,schema:2,type:'video',username:'owner',views:100,postedAtMs:1749000000000+i,apiAt:1};for(let i=0;i<20;i++)h.a.metricStore['o'+i]={shortcode:'o'+i,schema:2,type:'video',username:'owner',views:1000,postedAtMs:1700000000000+i,apiAt:999999};assert.equal(h.a.deriveMetric({shortcode:'A',username:'owner',type:'video',postedAtMs:1750000000000,views:200}).multiple,2)});
-test('valid video requires audio and video tracks',async()=>{const h=make();const result=await h.a.inspectMp4(mp4());assert.equal(result.video,true);assert.equal(result.audio,true);assert.equal((await h.a.inspectMp4(mp4(['vide']))).audio,false)});
+test('valid video requires audio and video tracks',async()=>{const h=make();const result=await h.a.inspectMp4(mp4());assert.equal(result.video,true);assert.equal(result.audio,true);assert.equal((await h.a.inspectMp4(mp4(['vide']))).audio,false);
+ const file=new Blob([fs.readFileSync(path.join(__dirname,'fixtures/instagram-ri/reel.mp4'))]),audio=await h.a.audioTrackFile(file);
+ assert.deepEqual({...await h.a.inspectMp4(audio)},{video:false,audio:true});assert.ok(audio.size<file.size);
+ await assert.rejects(h.a.audioTrackFile(mp4(['vide'])));
+});
 test('HTML and truncated MP4 are rejected',async()=>{const h=make();await assert.rejects(h.a.inspectMp4(new Blob(['<html>login error</html>'])));await assert.rejects(h.a.inspectMp4(new Blob([Buffer.from([0,0,0,100,109,111,111,118])])))});
 test('photo picker is requested before media fetch',async()=>{const order=[];const h=make(async()=>{order.push('fetch');throw Error('expected fixture failure')},{riSaveMode:'prompt'});h.context.showSaveFilePicker=async()=>{order.push('picker');return {name:'IG_A.jpg'}};await assert.rejects(h.a.savePhoto({code:'A',item:{display_url:'https://media.example/photo.jpg'}}));assert.deepEqual(order,['picker','fetch'])});
 function loaderHarness(){const h=make(),listeners=new Map(),nodes=new Map(),scripts=[];let popupURL;const popup={closed:false,close(){this.closed=true}};h.context.alert=()=>{};h.context.addEventListener=(k,fn)=>listeners.set(k,fn);h.context.removeEventListener=k=>listeners.delete(k);h.context.window.open=u=>{popupURL=u;return popup};h.context.document.getElementById=id=>nodes.get(id)||null;h.context.document.createElement=tag=>({tag,style:{setProperty(){}},remove(){},set id(v){this._id=v;nodes.set(v,this)},get id(){return this._id}});h.context.document.documentElement={appendChild:n=>{if(n.tag==='script')scripts.push(n)}};const loader=fs.readFileSync(path.join(root,'bookmarklet-url.txt'),'utf8').replace(/^javascript:/,'').replace(/\)\("[^"]+",true\)\s*$/,"\)('https://raw.githack.com/owner/repo/ref/bridge.svg',false)");vm.runInContext(loader,h.context);return {...h,listeners,popup,scripts,getToken:()=>new URL(popupURL).hash.slice(1)}}
@@ -187,7 +198,7 @@ test('native labeled views and shares are recognized, unlike unlabeled or ambigu
  const h=make(),el=(label,text='',testid='')=>({getAttribute:k=>k==='aria-label'?label:k==='data-testid'?testid:null,querySelectorAll:()=>[],textContent:text});
  const nodes=[el('조회수 1.2만'),el('공유 54'),el('재게시 9'),el('좋아요 259'),el('','123','unrelated-count'),el('Share')];
  const root={querySelectorAll:q=>q==='header a[href]'?[]:nodes,querySelector:()=>null};const r=h.a.nativeMetrics('A',root);
- assert.equal(r.views,12000);assert.equal(r.shares,54);assert.equal(r.reposts,9);assert.equal(r.likes,259);assert.equal(r.comments,undefined);
+ assert.equal(r.views,12000);assert.equal(r.formatted.views,'1.2만');assert.equal(h.a.persistMetric(r).sources.views.approximate,true);assert.equal(r.shares,54);assert.equal(r.reposts,9);assert.equal(r.likes,259);assert.equal(r.comments,undefined);
  const noShares=h.a.nativeMetrics('A',{...root,querySelectorAll:q=>q==='header a[href]'?[]:[el('Share'),el('Repost 11')]});assert.equal(noShares.shares,undefined);assert.equal(noShares.reposts,11);
  const separate=h.a.metricFromItem({code:'A',reshare_count:20,share_count:3,repost_count:2},'A','reel');assert.equal(separate.shares,3);assert.equal(separate.reposts,2);
 });
@@ -196,3 +207,11 @@ test('explicit grid selection remains bound to shortcode until route changes',()
 
 test('passive statistics-only containers are ingested without changing the known reel kind',()=>{const h=make();h.a.ingestItems([media('A')]);const items=h.a.pageItems({data:{items:[{code:'A',video_metrics:{viewCount:2300},engagement:{shareCount:72},media_stats:{repost_count:3}}]}});assert.equal(items.length,1);h.a.ingestItems(items);const r=h.a.metricStore.A;assert.equal(r.views,2300);assert.equal(r.shares,72);assert.equal(r.reposts,3);assert.equal(r.kind,'reel')});
 test('smaller comment limit preserves old data separately and excludes stale rows on a complete scan',async()=>{let first=true;const h=make(async()=>json({comments:(first?[1,2,3]:[1,2]).map(n=>({pk:String(n),text:'comment '+n,comment_like_count:n,child_comment_count:0})),has_more_comments:false}));h.a.setCurrent({code:'A',item:{pk:'11'}});h.a.setCommentLimit(0);await h.a.collectComments();first=false;h.a.setCommentLimit(1,'likes');await h.a.collectComments();const r=h.a.researchStore.A;assert.deepEqual(Array.from(r.comments.rows,x=>x.id),['2']);assert.deepEqual(Array.from(r.commentArchive,x=>x.id).sort(),['1','3']);assert.equal(r.comments.scanComplete,true);assert.equal(h.a.postMaterial().comments.rows.length,1);assert.equal(h.a.postMaterial().commentArchive,undefined)});
+test('public permalink summaries use exact, labeled counts from the header',()=>{
+ const {descriptionMetrics:read}=make().a;
+ assert.deepEqual({...read('12,345 likes, 0 comments - sample on May 1, 2026: "99 comments"')},{likes:12345,comments:0,postedAt:'2026-05-01'});
+ assert.deepEqual({...read('좋아요 1,234개 · 댓글 8개 - sample')},{likes:1234,comments:8});
+ assert.deepEqual({...read('1.2K likes, 9 comments - sample')},{comments:9});
+ assert.deepEqual({...read('1,2 likes, 2.3K comments - sample')},{});
+ assert.deepEqual({...read('sample - 10 likes, 82 comments')},{});
+});
