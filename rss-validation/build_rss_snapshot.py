@@ -17,6 +17,30 @@ RULES={
 "문화":r"전시|공연|문학|박물관|문화|museum|culture|literature",
 "국제":r"외교|정상회담|국제|외신|diplomacy|international|foreign affairs",
 "사회":r"사건|사고|경찰|법원|교육|복지|재난|police|court|education|health"}
+ALIASES={
+"정치":r"정치|politics|government",
+"사회":r"사회|society|crime|education|health",
+"경제":r"경제|business|economy|finance|markets",
+"국제":r"국제|world|international|global",
+"과학기술":r"과학|기술|science|technology|tech|it",
+"문화":r"문화|culture|arts|books|travel|life",
+"연예":r"연예|entertainment|celebrity|showbiz",
+"스포츠":r"스포츠|sports|sport|football|baseball"}
+def classify(a):
+    for label in a.get("categories",[]):
+        for c,p in ALIASES.items():
+            if re.fullmatch(p,label.strip(),re.I): return c,"publisher_category"
+    from urllib.parse import urlsplit,unquote
+    for field in ("url","feed_url"):
+        path=unquote(urlsplit(a.get(field,"")).path)
+        for segment in re.split(r"[/_.-]",path):
+            for c,p in ALIASES.items():
+                if re.fullmatch(p,segment,re.I): return c,"publisher_url_provisional"
+    specialist={"BBC Sport":"스포츠","ESPN":"스포츠","Sky Sports":"스포츠","스포츠경향":"스포츠","스포츠조선":"스포츠","TechCrunch":"과학기술","The Verge":"과학기술","Nature":"과학기술","Science":"과학기술","MIT Technology Review":"과학기술","Variety":"연예","Deadline":"연예","Billboard":"연예","The Hollywood Reporter":"연예","텐아시아":"연예","Financial Times":"경제","Bloomberg":"경제"}
+    c=next((c for c,p in RULES.items() if re.search(p,a["title"],re.I)),None)
+    if c: return c,"title_keyword_provisional"
+    return specialist.get(a["media"]),"publisher_specialty_provisional"
+
 def build(payload):
     now=dt.datetime.fromisoformat(payload["collected_at"].replace("Z","+00:00"))
     if now.tzinfo is None: raise ValueError("timezone required")
@@ -33,12 +57,12 @@ def build(payload):
         if date.tzinfo is None or not start<=date<=now: excluded["date"]+=1; continue
         feed=owners.get(a["media"])
         if not feed: excluded["source"]+=1; continue
-        category=next((c for c,p in RULES.items() if re.search(p,a["title"],re.I)),None)
+        category, method=classify(a)
         if not category: excluded["category"]+=1; continue
         key=hashlib.sha256(a["url"].encode()).hexdigest()[:24]
         if key in seen: continue
         seen.add(key)
-        groups[feed][category].append({"eventId":"rss-"+key,"title":a["title"],"status":"EXISTING","tags":[],"publishedAt":date.isoformat(),"outlets":[{"name":a["media"],"url":a["url"],"publishedAt":date.isoformat()}],"classificationMethod":"title_keyword_provisional","rankBasis":"recency"})
+        groups[feed][category].append({"eventId":"rss-"+key,"title":a["title"],"status":"EXISTING","tags":[],"publishedAt":date.isoformat(),"outlets":[{"name":a["media"],"url":a["url"],"publishedAt":date.isoformat()}],"classificationMethod":method,"rankBasis":"recency"})
     for cats in groups.values():
         for rows in cats.values():
             rows.sort(key=lambda r:dt.datetime.fromisoformat(r["publishedAt"]),reverse=True)
