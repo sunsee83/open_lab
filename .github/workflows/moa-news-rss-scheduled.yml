@@ -6,7 +6,7 @@ on:
   push:
     paths: ['.github/workflows/moa-news-rss-scheduled.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: moa-news-rss
   cancel-in-progress: false
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: rss-validation-20261217
-          persist-credentials: false
+          persist-credentials: true
       - run: python3 rss-validation/collect_rss.py > articles.json
       - run: python3 rss-validation/build_rss_snapshot.py articles.json > current.json
       - run: |
@@ -38,3 +38,15 @@ jobs:
             articles.json
             current.json
           retention-days: 2
+      - name: Publish validated snapshot to data branch
+        run: |
+          cp current.json /tmp/moa-current.json
+          git fetch origin rss-validation-20261217
+          git checkout -B rss-validation-20261217 origin/rss-validation-20261217
+          mkdir -p rss-validation/output
+          cp /tmp/moa-current.json rss-validation/output/current.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add rss-validation/output/current.json
+          git diff --cached --quiet || git commit -m 'Refresh public news snapshot'
+          git push origin HEAD:rss-validation-20261217
