@@ -40,7 +40,8 @@ def collect(job):
                     except (ValueError,TypeError): date=dt.datetime.fromisoformat(raw.replace("Z","+00:00"))
                     if date.tzinfo: published=date.astimezone(dt.timezone.utc).isoformat(); break
                 except (ValueError,TypeError,OverflowError): pass
-            articles.append({"media":media,"title":title,"url":link,"published_at":published,"feed_url":url})
+            categories = list(dict.fromkeys((c.get("term") or "".join(c.itertext())).strip() for c in entry if local(c.tag)=="category"))
+            articles.append({"media":media,"title":title,"url":link,"published_at":published,"feed_url":url,"categories":[c for c in categories if c]})
         return articles, None
     except Exception as exc:
         return [], {"media":media,"url":url,"error":str(exc)}
