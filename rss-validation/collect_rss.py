@@ -41,7 +41,9 @@ def collect(job):
                     if date.tzinfo: published=date.astimezone(dt.timezone.utc).isoformat(); break
                 except (ValueError,TypeError,OverflowError): pass
             categories = list(dict.fromkeys((c.get("term") or "".join(c.itertext())).strip() for c in entry if local(c.tag)=="category"))
-            articles.append({"media":media,"title":title,"url":link,"published_at":published,"feed_url":url,"categories":[c for c in categories if c]})
+            source=fields.get("source")
+            source_url=source.get("url","") if source is not None else ""
+            articles.append({"publisher_source_url":source_url,"media":media,"title":title,"url":link,"published_at":published,"feed_url":url,"categories":[c for c in categories if c]})
         return articles, None
     except Exception as exc:
         return [], {"media":media,"url":url,"error":str(exc)}
@@ -66,7 +68,7 @@ def main():
         for rows,error in pool.map(collect,fallback_jobs):
             if error: errors.append(error)
             for row in rows:
-                row.update(source_type="google_news_discovery",original_url_verified=False)
+                row.update(source_type="google_news_discovery",original_url_verified=False, publisher_source_host=urllib.parse.urlsplit(row.get("publisher_source_url","")).hostname)
                 discovery.append(row)
     print(json.dumps({"fallback_feed_count":len(fallback_jobs),"unverified_discovery":discovery,"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors},ensure_ascii=False,indent=2))
 
