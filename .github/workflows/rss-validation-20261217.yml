@@ -1,0 +1,19 @@
+name: Public RSS validation
+on:
+  push:
+    branches: [rss-validation-20261217]
+    paths: ['.github/workflows/rss-validation-20261217.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 rss-validation/validate_rss.py > rss-validation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rss-validation
+          path: rss-validation.json
+          retention-days: 7
