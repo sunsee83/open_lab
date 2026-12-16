@@ -1,0 +1,28 @@
+name: RSS snapshot test
+on:
+  push:
+    branches: [rss-validation-20261217]
+    paths: ['.github/workflows/rss-snapshot-test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 rss-validation/collect_rss.py > rss-articles.json
+      - run: python3 rss-validation/build_rss_snapshot.py rss-articles.json > current.json
+      - run: |
+          python3 - <<'PY'
+          import json
+          d=json.load(open('current.json'))
+          rows=[r for g in d['groups'].values() for a in g.values() for r in a]
+          assert len(d['groups'])==4 and all(len(g)==8 for g in d['groups'].values())
+          assert rows and len(rows)==len({r['eventId'] for r in rows})
+          print(d['rssImport'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rss-snapshot
+          path: current.json
