@@ -1,0 +1,29 @@
+name: RSS fallback verification
+on:
+  push:
+    branches: [rss-validation-20261217]
+    paths: ['.github/workflows/rss-fallback-test.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd rss-validation
+          python3 - <<'PY'
+          import json, concurrent.futures
+          from validate_rss import probe
+          sources=json.load(open('fallback_candidates.json'))
+          jobs=[(m['name'],c['url']) for m in sources for c in m['rss_candidates']]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              results=list(pool.map(probe,jobs))
+          print(json.dumps(results,ensure_ascii=False,indent=2))
+          json.dump(results,open('fallback-results.json','w'),ensure_ascii=False,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fallback-results
+          path: rss-validation/fallback-results.json
