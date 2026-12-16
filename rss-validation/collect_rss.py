@@ -49,7 +49,10 @@ def collect(job):
 def main():
     media=sum([json.loads((ROOT / n).read_text(encoding="utf-8")) for n in ("domestic_media.json","foreign_media.json")],[])
     jobs=list(dict.fromkeys((m["name"],c["url"]) for m in media for c in m.get("rss_candidates",[]) if c.get("status")=="fresh"))
+    routes=json.loads((ROOT/"collection_routes.json").read_text(encoding="utf-8"))["sources"]
+    fallback_jobs=[(m["name"],m["fallback"]["url"]) for m in routes if m["fallback"]["status"]=="fresh"]
     articles={}
+    discovery=[]
     errors=[]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         for rows,error in pool.map(collect,jobs):
@@ -57,7 +60,15 @@ def main():
             for row in rows:
                 key=urllib.parse.urldefrag(row["url"])[0]
                 articles.setdefault(key,row)
-    print(json.dumps({"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors},ensure_ascii=False,indent=2))
+    covered={a["media"] for a in articles.values() if a.get("published_at") and dt.datetime.fromisoformat(a["published_at"]) >= dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=1)}
+    fallback_jobs=[j for j in fallback_jobs if j[0] not in covered]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for rows,error in pool.map(collect,fallback_jobs):
+            if error: errors.append(error)
+            for row in rows:
+                row.update(source_type="google_news_discovery",original_url_verified=False)
+                discovery.append(row)
+    print(json.dumps({"fallback_feed_count":len(fallback_jobs),"unverified_discovery":discovery,"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors},ensure_ascii=False,indent=2))
 
 if __name__=="__main__":
     main()
