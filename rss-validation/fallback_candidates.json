@@ -1,0 +1,236 @@
+[
+  {
+    "name": "MBC",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aimnews.imbc.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "KBS",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Anews.kbs.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "JTBC",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Anews.jtbc.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "뉴스1",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Anews1.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "한겨레",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Ahani.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "매일경제",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Amk.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "YTN",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aytn.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "중앙일보",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Ajoongang.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "한국일보",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Ahankookilbo.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "아시아경제",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aasiae.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "디지털데일리",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Addaily.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "스타뉴스",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Astarnewskorea.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "OSEN",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aosen.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "마이데일리",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Amydaily.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "스포츠서울",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Asportsseoul.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "SPOTV NEWS",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aspotvnews.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "일간스포츠",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aisplus.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "아트인사이트",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aartinsight.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "Reuters",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Areuters.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "AP",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "CNN",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aedition.cnn.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "AFP",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aafp.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "Nikkei Asia",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aasia.nikkei.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "Nature",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Anature.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "Science",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Ascience.org&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  },
+  {
+    "name": "ESPN",
+    "rss_candidates": [
+      {
+        "url": "https://news.google.com/rss/search?q=site%3Aespn.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    ]
+  }
+]
