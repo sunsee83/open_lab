@@ -1,0 +1,14 @@
+name: Actions connectivity check
+on:
+  push:
+    paths:
+      - '.github/workflows/actions-connectivity-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check public viewer connectivity
+        run: curl -sS -I --max-time 20 https://viewer-cms.mirae-n.com/ || exit 1
