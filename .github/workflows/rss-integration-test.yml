@@ -1,0 +1,30 @@
+name: RSS integration test
+on:
+  push:
+    branches: [rss-validation-20261217]
+    paths: ['.github/workflows/rss-integration-test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 rss-validation/collect_rss.py > articles.json
+      - run: python3 rss-validation/build_rss_snapshot.py articles.json > current.json
+      - run: |
+          python3 - <<'PY'
+          import json
+          a=json.load(open('articles.json'))
+          s=json.load(open('current.json'))
+          rows=[r for g in s['groups'].values() for c in g.values() for r in c]
+          assert rows
+          assert all(not x['original_url_verified'] for x in a['unverified_discovery'])
+          assert len(rows)==len({r['eventId'] for r in rows})
+          print({'publisher_articles':len(a['articles']),'fallback_articles':len(a['unverified_discovery']),'fallback_media':len({r['media'] for r in a['unverified_discovery']}),'errors':len(a['errors']),'snapshot':s['rssImport']})
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-snapshot
+          path: current.json
