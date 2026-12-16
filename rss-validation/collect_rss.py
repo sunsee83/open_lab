@@ -1,0 +1,62 @@
+"""Collect public RSS/Atom metadata; output JSON to stdout."""
+import concurrent.futures
+import datetime as dt
+import json
+import urllib.request
+import urllib.parse
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+from validate_rss import ROOT, local
+
+def collect(job):
+    media, url = job
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent":"MoaHome-RSS/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as response:
+            data = response.read(4000001)
+        if len(data)>4000000:
+            raise ValueError("feed too large")
+        root = ET.fromstring(data)
+        if local(root.tag).lower() not in ("rss","rdf","feed"):
+            raise ValueError("invalid feed")
+        articles = []
+        for entry in root.iter():
+            if local(entry.tag) not in ("item","entry"):
+                continue
+            fields = {local(c.tag):c for c in entry}
+            title = "".join(fields["title"].itertext()).strip() if "title" in fields else ""
+            links = [c for c in entry if local(c.tag)=="link"]
+            link = next((c.get("href") or c.text for c in links if c.get("rel","alternate")=="alternate" and (c.get("href") or c.text)), "")
+            link = urllib.parse.urljoin(url,link.strip()) if link else ""
+            if not title or urllib.parse.urlsplit(link).scheme not in ("http","https"):
+                continue
+            published = None
+            for key in ("pubDate","published","updated","date"):
+                if key not in fields or not fields[key].text:
+                    continue
+                try:
+                    raw=fields[key].text
+                    try: date=parsedate_to_datetime(raw)
+                    except (ValueError,TypeError): date=dt.datetime.fromisoformat(raw.replace("Z","+00:00"))
+                    if date.tzinfo: published=date.astimezone(dt.timezone.utc).isoformat(); break
+                except (ValueError,TypeError,OverflowError): pass
+            articles.append({"media":media,"title":title,"url":link,"published_at":published,"feed_url":url})
+        return articles, None
+    except Exception as exc:
+        return [], {"media":media,"url":url,"error":str(exc)}
+
+def main():
+    media=sum([json.loads((ROOT / n).read_text(encoding="utf-8")) for n in ("domestic_media.json","foreign_media.json")],[])
+    jobs=list(dict.fromkeys((m["name"],c["url"]) for m in media for c in m.get("rss_candidates",[]) if c.get("status")=="fresh"))
+    articles={}
+    errors=[]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for rows,error in pool.map(collect,jobs):
+            if error: errors.append(error)
+            for row in rows:
+                key=urllib.parse.urldefrag(row["url"])[0]
+                articles.setdefault(key,row)
+    print(json.dumps({"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors},ensure_ascii=False,indent=2))
+
+if __name__=="__main__":
+    main()
