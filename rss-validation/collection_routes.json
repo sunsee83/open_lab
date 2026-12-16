@@ -1,0 +1,473 @@
+{
+  "sources": [
+    {
+      "name": "MBC",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aimnews.imbc.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "KBS",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anews.kbs.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "SBS",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anews.sbs.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "JTBC",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anews.jtbc.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "연합뉴스",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ayna.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "뉴스1",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anews1.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "한겨레",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ahani.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "한국경제",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ahankyung.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "매일경제",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Amk.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "전자신문",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aetnews.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "YTN",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aytn.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "뉴시스",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anewsis.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "조선일보",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Achosun.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "중앙일보",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ajoongang.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "동아일보",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Adonga.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "경향신문",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Akhan.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "한국일보",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ahankookilbo.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "서울신문",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aseoul.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "서울경제",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Asedaily.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "머니투데이",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Amt.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "이데일리",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aedaily.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "아시아경제",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aasiae.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "ZDNet Korea",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Azdnet.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "디지털데일리",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Addaily.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "블로터",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Abloter.net&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "스타뉴스",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Astarnewskorea.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "OSEN",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aosen.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "스포츠조선",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Asports.chosun.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "마이데일리",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Amydaily.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "텐아시아",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Atenasia.hankyung.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "스포츠서울",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Asportsseoul.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "스포츠경향",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Asports.khan.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "SPOTV NEWS",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aspotvnews.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "일간스포츠",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aisplus.com&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "아트인사이트",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aartinsight.co.kr&hl=ko&gl=KR&ceid=KR:ko",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "Reuters",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Areuters.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "AP",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aapnews.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "BBC",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Abbc.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "CNN",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aedition.cnn.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "The Guardian",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Atheguardian.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "CNBC",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Acnbc.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Financial Times",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aft.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "NHK",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Awww3.nhk.or.jp&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "TechCrunch",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Atechcrunch.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Variety",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Avariety.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "AFP",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aafp.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "Al Jazeera",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "The New York Times",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anytimes.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "The Washington Post",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Awashingtonpost.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "NPR",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anpr.org&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Bloomberg",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Abloomberg.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "The Wall Street Journal",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Awsj.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Nikkei Asia",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aasia.nikkei.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "South China Morning Post",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ascmp.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "DW",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Adw.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "France 24",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Afrance24.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Euronews",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aeuronews.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Nature",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Anature.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "Science",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ascience.org&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "MIT Technology Review",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Atechnologyreview.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "The Verge",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Atheverge.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Billboard",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Abillboard.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "The Hollywood Reporter",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Ahollywoodreporter.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "Deadline",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Adeadline.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "ESPN",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Aespn.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "fresh"
+      }
+    },
+    {
+      "name": "Sky Sports",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Askysports.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    },
+    {
+      "name": "BBC Sport",
+      "fallback": {
+        "url": "https://news.google.com/rss/search?q=site%3Abbc.com&hl=en-US&gl=US&ceid=US:en",
+        "status": "untested"
+      }
+    }
+  ]
+}
