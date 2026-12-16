@@ -6,7 +6,7 @@ import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
-from validate_rss import ROOT, local
+from validate_rss import ROOT, canonical_url, local
 
 def collect(job):
     media, url = job
@@ -43,10 +43,25 @@ def collect(job):
             categories = list(dict.fromkeys((c.get("term") or "".join(c.itertext())).strip() for c in entry if local(c.tag)=="category"))
             source=fields.get("source")
             source_url=source.get("url","") if source is not None else ""
-            articles.append({"publisher_source_url":source_url,"media":media,"title":title,"url":link,"published_at":published,"feed_url":url,"categories":[c for c in categories if c]})
+            articles.append({"publisher_source_url":source_url,"media":media,"title":title,"url":link,"published_at":published,"feed_url":url,"feed_urls":[url],"categories":[c for c in categories if c]})
         return articles, None
     except Exception as exc:
         return [], {"media":media,"url":url,"error":str(exc)}
+
+def merge(articles, row):
+    """One record per article: the same story served by several section feeds keeps every feed."""
+    key = canonical_url(row["url"])
+    row["url"] = key
+    kept = articles.get(key)
+    if kept is None:
+        articles[key] = row
+        return
+    kept["feed_urls"] = list(dict.fromkeys((kept.get("feed_urls") or []) + row["feed_urls"]))
+    kept["categories"] = list(dict.fromkeys(kept.get("categories", []) + row["categories"]))
+    if not kept.get("published_at") and row.get("published_at"):
+        kept["published_at"] = row["published_at"]
+    if not kept.get("publisher_source_url") and row.get("publisher_source_url"):
+        kept["publisher_source_url"] = row["publisher_source_url"]
 
 def main():
     media=sum([json.loads((ROOT / n).read_text(encoding="utf-8")) for n in ("domestic_media.json","foreign_media.json")],[])
@@ -60,8 +75,7 @@ def main():
         for rows,error in pool.map(collect,jobs):
             if error: errors.append(error)
             for row in rows:
-                key=urllib.parse.urldefrag(row["url"])[0]
-                articles.setdefault(key,row)
+                merge(articles,row)
     covered={a["media"] for a in articles.values() if a.get("published_at") and dt.datetime.fromisoformat(a["published_at"]) >= dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=1)}
     fallback_jobs=[j for j in fallback_jobs if j[0] not in covered]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
@@ -72,5 +86,5 @@ def main():
                 discovery.append(row)
     print(json.dumps({"fallback_feed_count":len(fallback_jobs),"unverified_discovery":discovery,"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors},ensure_ascii=False,indent=2))
 
-if __name__=="__main__":
+if __name__== "__main__":
     main()
