@@ -1,0 +1,446 @@
+[
+  {
+    "name": "MBC",
+    "rss_candidates": [
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_00.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_01.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_02.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_03.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_04.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_05.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_06.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_07.xml"
+      },
+      {
+        "url": "https://imnews.imbc.com/rss/news/news_08.xml"
+      }
+    ]
+  },
+  {
+    "name": "KBS",
+    "rss_candidates": [
+      {
+        "url": "https://news.kbs.co.kr/rss/news.xml"
+      },
+      {
+        "url": "https://news.kbs.co.kr/rss/headline.xml"
+      }
+    ]
+  },
+  {
+    "name": "SBS",
+    "rss_candidates": [
+      {
+        "url": "https://news.sbs.co.kr/news/newsflashRssFeed.do"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=01"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=02"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=03"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=04"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=05"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=07"
+      },
+      {
+        "url": "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=08"
+      }
+    ]
+  },
+  {
+    "name": "JTBC",
+    "rss_candidates": [
+      {
+        "url": "https://fs.jtbc.co.kr/RSS/newsflash.xml"
+      }
+    ]
+  },
+  {
+    "name": "연합뉴스",
+    "rss_candidates": [
+      {
+        "url": "https://www.yna.co.kr/rss/news.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/politics.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/economy.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/society.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/international.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/culture.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/sports.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/entertainment.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/industry.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/local.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/health.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/market.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/northkorea.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/opinion.xml"
+      },
+      {
+        "url": "https://www.yna.co.kr/rss/people.xml"
+      }
+    ]
+  },
+  {
+    "name": "뉴스1",
+    "rss_candidates": []
+  },
+  {
+    "name": "한겨레",
+    "rss_candidates": [
+      {
+        "url": "https://www.hani.co.kr/rss/"
+      }
+    ]
+  },
+  {
+    "name": "한국경제",
+    "rss_candidates": [
+      {
+        "url": "https://www.hankyung.com/feed/all-news"
+      }
+    ]
+  },
+  {
+    "name": "매일경제",
+    "rss_candidates": [
+      {
+        "url": "https://www.mk.co.kr/rss/30000001/"
+      },
+      {
+        "url": "https://www.mk.co.kr/rss/40300001/"
+      }
+    ]
+  },
+  {
+    "name": "전자신문",
+    "rss_candidates": [
+      {
+        "url": "https://rss.etnews.com/Section901.xml"
+      }
+    ]
+  },
+  {
+    "name": "YTN",
+    "rss_candidates": []
+  },
+  {
+    "name": "뉴시스",
+    "rss_candidates": [
+      {
+        "url": "https://www.newsis.com/RSS/sokbo.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/politics.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/international.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/economy.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/bank.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/industry.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/society.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/health.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/met.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/country.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/sports.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/entertain.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/culture.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/square.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/photo.xml"
+      },
+      {
+        "url": "https://www.newsis.com/RSS/newsiseyes.xml"
+      }
+    ]
+  },
+  {
+    "name": "조선일보",
+    "rss_candidates": [
+      {
+        "url": "https://www.chosun.com/arc/outboundfeeds/rss/?outputType=xml"
+      }
+    ]
+  },
+  {
+    "name": "중앙일보",
+    "rss_candidates": []
+  },
+  {
+    "name": "동아일보",
+    "rss_candidates": [
+      {
+        "url": "https://rss.donga.com/total.xml"
+      }
+    ]
+  },
+  {
+    "name": "경향신문",
+    "rss_candidates": [
+      {
+        "url": "https://www.khan.co.kr/rss/rssdata/total_news.xml"
+      }
+    ]
+  },
+  {
+    "name": "한국일보",
+    "rss_candidates": []
+  },
+  {
+    "name": "서울신문",
+    "rss_candidates": [
+      {
+        "url": "https://www.seoul.co.kr/xml/rss/google_plan.xml"
+      }
+    ]
+  },
+  {
+    "name": "서울경제",
+    "rss_candidates": [
+      {
+        "url": "https://www.sedaily.com/rss/newsall"
+      },
+      {
+        "url": "https://www.sedaily.com/rss/economy"
+      },
+      {
+        "url": "https://www.sedaily.com/rss/politics"
+      },
+      {
+        "url": "https://www.sedaily.com/rss/society"
+      }
+    ]
+  },
+  {
+    "name": "머니투데이",
+    "rss_candidates": [
+      {
+        "url": "http://rss.mt.co.kr/mt_news.xml"
+      }
+    ]
+  },
+  {
+    "name": "이데일리",
+    "rss_candidates": [
+      {
+        "url": "http://rss.edaily.co.kr/edaily_news.xml"
+      }
+    ]
+  },
+  {
+    "name": "아시아경제",
+    "rss_candidates": [
+      {
+        "url": "https://www.asiae.co.kr/rss/all.htm"
+      }
+    ]
+  },
+  {
+    "name": "ZDNet Korea",
+    "rss_candidates": [
+      {
+        "url": "https://feeds.feedburner.com/zdkorea"
+      }
+    ]
+  },
+  {
+    "name": "디지털데일리",
+    "rss_candidates": []
+  },
+  {
+    "name": "블로터",
+    "rss_candidates": [
+      {
+        "url": "https://cdn.bloter.net/rss/gns_allArticle.xml"
+      }
+    ]
+  },
+  {
+    "name": "스타뉴스",
+    "rss_candidates": []
+  },
+  {
+    "name": "OSEN",
+    "rss_candidates": [
+      {
+        "url": "https://rss.mt.co.kr/osen_news.xml"
+      }
+    ]
+  },
+  {
+    "name": "스포츠조선",
+    "rss_candidates": [
+      {
+        "url": "https://www.sportschosun.com/rss/index_all.htm"
+      }
+    ]
+  },
+  {
+    "name": "마이데일리",
+    "rss_candidates": []
+  },
+  {
+    "name": "텐아시아",
+    "rss_candidates": [
+      {
+        "url": "https://www.tenasia.co.kr/rss/music/"
+      }
+    ]
+  },
+  {
+    "name": "스포츠서울",
+    "rss_candidates": []
+  },
+  {
+    "name": "스포츠경향",
+    "rss_candidates": [
+      {
+        "url": "https://sports.khan.co.kr/rss/news"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/entertainment"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/entertainment_tv"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/entertainment_photo"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/entertainment_music"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/entertainment_movie"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/baseball"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/baseball_korea-baseball"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/baseball_world-baseball"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/soccer"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/soccer_korea-soccer"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/soccer_world-soccer"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/sports-all"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/basketball"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/volleyball"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/mma"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/golf"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/e-sports"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/life"
+      },
+      {
+        "url": "https://sports.khan.co.kr/rss/k-culture"
+      }
+    ]
+  },
+  {
+    "name": "SPOTV NEWS",
+    "rss_candidates": []
+  },
+  {
+    "name": "일간스포츠",
+    "rss_candidates": [
+      {
+        "url": "https://isplus.com/rss"
+      }
+    ]
+  },
+  {
+    "name": "아트인사이트",
+    "rss_candidates": []
+  }
+]
