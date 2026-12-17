@@ -63,7 +63,8 @@ def merge(articles, row):
     if not kept.get("publisher_source_url") and row.get("publisher_source_url"):
         kept["publisher_source_url"] = row["publisher_source_url"]
 
-def main():
+def run():
+    """피드를 모두 받아 스냅샷 작성기에 넘길 payload를 만든다."""
     media=sum([json.loads((ROOT / n).read_text(encoding="utf-8")) for n in ("domestic_media.json","foreign_media.json")],[])
     jobs=list(dict.fromkeys((m["name"],c["url"]) for m in media for c in m.get("rss_candidates",[]) if c.get("status")=="fresh"))
     routes=json.loads((ROOT/"collection_routes.json").read_text(encoding="utf-8"))["sources"]
@@ -84,7 +85,10 @@ def main():
             for row in rows:
                 row.update(source_type="google_news_discovery",original_url_verified=False, publisher_source_host=urllib.parse.urlsplit(row.get("publisher_source_url","")).hostname)
                 discovery.append(row)
-    print(json.dumps({"fallback_feed_count":len(fallback_jobs),"unverified_discovery":discovery,"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors},ensure_ascii=False,indent=2))
+    return {"fallback_feed_count":len(fallback_jobs),"unverified_discovery":discovery,"collected_at":dt.datetime.now(dt.timezone.utc).isoformat(),"feed_count":len(jobs),"articles":sorted(articles.values(),key=lambda a:a["published_at"] or "",reverse=True),"errors":errors}
+
+def main():
+    print(json.dumps(run(),ensure_ascii=False,indent=2))
 
 if __name__== "__main__":
     main()

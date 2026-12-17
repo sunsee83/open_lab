@@ -3,6 +3,7 @@
 Run from any directory: python3 rss-validation/test_build_snapshot.py
 """
 import datetime as dt
+import json
 import pathlib
 import sys
 import unittest
@@ -211,6 +212,67 @@ class SnapshotInvariantTest(unittest.TestCase):
                 for row in rows:
                     names = [o["name"] for o in row["outlets"]]
                     self.assertEqual(len(names), len(set(names)), row["title"])
+
+
+class PublishTest(unittest.TestCase):
+    """오늘·날짜별 스냅샷 게시와 7일 만료 삭제."""
+
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.out = pathlib.Path(self._tmp.name)
+
+    def publish_at(self, when, articles=None):
+        payload = {"collected_at": when,
+                   "articles": articles if articles is not None else [
+                       article("조선일보", "이재명 대통령, 국회에서 연설", "https://www.chosun.com/politics/2026/12/17/%s/" % when[:10],
+                               [CHOSUN % "politics"])]}
+        return snap.publish(snap.build(payload), self.out)
+
+    def test_writes_current_dated_and_available_dates(self):
+        result = self.publish_at("2026-12-17T05:38:27+00:00")
+        self.assertTrue((self.out / "current.json").is_file())
+        self.assertTrue((self.out / "2026-12-17.json").is_file())
+        dates = json.loads((self.out / "available-dates.json").read_text(encoding="utf-8"))
+        self.assertEqual(dates["dates"], ["2026-12-17"])
+        self.assertEqual(result["date"], "2026-12-17")
+        current = json.loads((self.out / "current.json").read_text(encoding="utf-8"))
+        self.assertEqual(current["date"], "2026-12-17")
+        self.assertEqual(current["generatedAt"], "2026-12-17T05:38:27+00:00")
+        self.assertGreater(len(current["groups"]["domestic_media"]["정치"]), 0)
+
+    def test_kst_date_decides_the_file_name(self):
+        # 2026-12-17T16:30Z = 2026-12-18 01:30 KST
+        result = self.publish_at("2026-12-17T16:30:00+00:00")
+        self.assertEqual(result["date"], "2026-12-18")
+        self.assertTrue((self.out / "2026-12-18.json").is_file())
+
+    def test_prunes_only_dates_older_than_seven_days(self):
+        head = self.publish_at("2026-12-10T00:10:00+00:00")  # 12-10 09:10 KST
+        self.assertTrue((self.out / "2026-12-10.json").is_file())
+        for day in (11, 12, 13, 14, 15, 16):
+            self.publish_at("2026-12-%02dT00:10:00+00:00" % day)
+        # 12-17 06:00 KST 기준 보관일은 12-11 ~ 12-17 → 12-10만 지운다.
+        result = self.publish_at("2026-12-16T21:00:00+00:00")
+        self.assertEqual(result["date"], "2026-12-17")
+        self.assertEqual(result["removed"], ["2026-12-10.json"])
+        self.assertFalse((self.out / "2026-12-10.json").exists())
+        self.assertTrue((self.out / "2026-12-11.json").is_file())
+        dates = json.loads((self.out / "available-dates.json").read_text(encoding="utf-8"))["dates"]
+        self.assertEqual(dates, ["2026-12-%02d" % d for d in range(17, 10, -1)])
+        self.assertEqual(len(dates), 7)
+        self.assertEqual(head["removed"], [])
+
+    def test_available_dates_are_latest_first_and_capped(self):
+        for offset in range(9):
+            day = dt.date(2026, 12, 1) + dt.timedelta(days=offset)
+            (self.out / (day.isoformat() + ".json")).write_text("{}", encoding="utf-8")
+        result = self.publish_at("2026-12-09T03:00:00+00:00")
+        dates = json.loads((self.out / "available-dates.json").read_text(encoding="utf-8"))["dates"]
+        self.assertEqual(dates, ["2026-12-09", "2026-12-08", "2026-12-07", "2026-12-06",
+                                 "2026-12-05", "2026-12-04", "2026-12-03"])
+        self.assertEqual(len(result["removed"]), 2)  # 12-01, 12-02
 
 
 if __name__ == "__main__":

@@ -165,6 +165,48 @@ def build(payload):
             rows.sort(key=lambda r:dt.datetime.fromisoformat(r["publishedAt"]),reverse=True)
             for i,r in enumerate(rows,1): r["rank"]=i
     return {"period":"today","date":None,"generatedAt":now.isoformat(),"windowStart":start.isoformat(),"windowEnd":now.isoformat(),"groups":groups,"rssImport":{"excluded":excluded,"articleCount":len(seen),"classification":"provisional","eventGrouping":"exact_normalized_title_within_feed","displayCount":len(titles)}}
+KEEP_DAYS=7
+
+
+def dated_files(out_dir):
+    return sorted((p for p in pathlib.Path(out_dir).glob("????-??-??.json") if p.is_file()),
+                  key=lambda p:p.stem,reverse=True)
+
+
+def publish(snapshot,out_dir,keep_days=KEEP_DAYS):
+    """오늘 스냅샷을 current.json과 날짜 파일로 저장하고 7일이 지난 날짜 파일을 지운다.
+
+    - current.json  : 화면이 오늘 목록으로 읽는 파일(항상 오늘 것)
+    - YYYY-MM-DD.json : 그 날짜의 목록(지난 날짜 선택용)
+    - available-dates.json : 조회 가능한 날짜(최신 먼저, 최대 keep_days개)
+    """
+    if keep_days<1: raise ValueError("keep_days must be >= 1")
+    out=pathlib.Path(out_dir)
+    out.mkdir(parents=True,exist_ok=True)
+    now=dt.datetime.fromisoformat(snapshot["generatedAt"].replace("Z","+00:00"))
+    if now.tzinfo is None: raise ValueError("timezone required")
+    day=now.astimezone(KST).date()
+    window={(day-dt.timedelta(days=offset)).isoformat() for offset in range(keep_days)}
+    body=snapshot if snapshot.get("date") else {**snapshot,"date":day.isoformat()}
+    text=json.dumps(body,ensure_ascii=False,separators=(",",":"))+"\n"
+    (out/f"{day.isoformat()}.json").write_text(text,encoding="utf-8")
+    (out/"current.json").write_text(text,encoding="utf-8")
+    removed=[]
+    for path in dated_files(out):
+        if path.stem not in window:
+            path.unlink(); removed.append(path.name)
+    dates=[p.stem for p in dated_files(out) if p.stem in window][:keep_days]
+    (out/"available-dates.json").write_text(
+        json.dumps({"dates":dates,"updatedAt":now.isoformat()},ensure_ascii=False,separators=(",",":"))+"\n",
+        encoding="utf-8")
+    return {"date":day.isoformat(),"dates":dates,"removed":removed,
+            "currentBytes":len(text.encode("utf-8"))}
+
+
 if __name__=="__main__":
     payload=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-    print(json.dumps(build(payload),ensure_ascii=False,indent=2))
+    snapshot=build(payload)
+    if len(sys.argv)>2 and sys.argv[2]=="--publish":
+        print(json.dumps(publish(snapshot,pathlib.Path(__file__).resolve().parent/"output"),ensure_ascii=False))
+    else:
+        print(json.dumps(snapshot,ensure_ascii=False,indent=2))
