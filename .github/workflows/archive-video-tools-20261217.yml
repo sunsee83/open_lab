@@ -1,0 +1,31 @@
+name: Archive public video tools
+on:
+  push:
+    paths:
+      - '.github/workflows/archive-video-tools-20261217.yml'
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download public sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          for repo in kurbaitaev/ghost-editor iart-ai/motion-skills kajisho5/ffmpeg-skill LPengYang/MotionClone AgriciDaniel/claude-youtube JuneYaooo/rea-video heygen-com/hyperframes CloudAI-X/threejs-skills OpenMontageInc/OpenMontage zhuyansen/awesome-claude-video-skills; do
+            name="${repo//\//-}"
+            git clone --depth 1 "https://github.com/$repo.git" source
+            git -C source rev-parse HEAD >> "output/$name.commit.txt"
+            git -C source archive --format=zip HEAD > "output/$name.zip"
+            rm -rf source
+          done
+          (cd output && sha256sum *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-video-tools
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
