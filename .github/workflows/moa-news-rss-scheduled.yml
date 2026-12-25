@@ -44,9 +44,34 @@ jobs:
           git fetch origin rss-validation-20261217
           git checkout -B rss-validation-20261217 origin/rss-validation-20261217
           mkdir -p rss-validation/output
-          cp /tmp/moa-current.json rss-validation/output/current.json
+          python3 - <<'PY'
+          import json, pathlib, sys, datetime as dt
+          sys.path.insert(0, 'rss-validation')
+          from build_rss_snapshot import publish, KST
+          def stamp(value):
+              parsed = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+              if parsed.tzinfo is None:
+                  raise ValueError('timezone required')
+              return parsed
+          out = pathlib.Path('rss-validation/output')
+          snapshot = json.loads(pathlib.Path('/tmp/moa-current.json').read_text(encoding='utf-8'))
+          current = out / 'current.json'
+          if current.is_file():
+              previous = json.loads(current.read_text(encoding='utf-8'))
+              if stamp(previous['generatedAt']) > stamp(snapshot['generatedAt']):
+                  snapshot = previous
+          day = stamp(snapshot['generatedAt']).astimezone(KST).date().isoformat()
+          if (snapshot.get('period') != 'today'
+                  or snapshot.get('date') not in (None, day)
+                  or stamp(snapshot['windowStart']).astimezone(KST).date().isoformat() != day):
+              raise ValueError('snapshot day mismatch')
+          rows = [r for g in snapshot['groups'].values() for c in g.values() for r in c]
+          if not rows or len(rows) != len({r['eventId'] for r in rows}):
+              raise ValueError('invalid snapshot rows')
+          print(publish(snapshot, out))
+          PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add rss-validation/output/current.json
+          git add -A -- rss-validation/output/
           git diff --cached --quiet || git commit -m 'Refresh public news snapshot'
           git push origin HEAD:rss-validation-20261217
