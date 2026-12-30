@@ -1,0 +1,139 @@
+name: Synthetic runner capability check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthetic-runner-capability
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Check preinstalled tools using synthetic data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "${RUNNER_TEMP}/openlab-synthetic-XXXXXX")"
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            rm -rf -- "$work"
+            if [[ -e "$work" ]]; then
+              printf '%s\n' 'cleanup: FAIL'
+              exit 1
+            fi
+            printf '%s\n' 'cleanup: PASS'
+            exit "$rc"
+          }
+          trap cleanup EXIT
+
+          failed=0
+          report() {
+            printf '%s: %s\n' "$1" "$2"
+            if [[ "$2" != PASS ]]; then failed=1; fi
+          }
+
+          if command -v node >/dev/null 2>&1; then
+            node --version
+            if node -e 'const fs=require("node:fs"); const assert=require("node:assert/strict"); fs.writeFileSync(process.argv[1],"OPENLAB_NODE_OK"); assert.equal(fs.readFileSync(process.argv[1],"utf8"),"OPENLAB_NODE_OK")' "$work/node.txt"; then
+              report node PASS
+            else
+              report node FAIL
+            fi
+          else
+            report node MISSING
+          fi
+
+          cat > "$work/probe.html" <<'HTML'
+          <!doctype html><html><head><title>Offline synthetic probe</title></head><body id="probe">PENDING<script>document.getElementById("probe").textContent = "OPENLAB_DOM_" + "OK"</script></body></html>
+          HTML
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [[ -n "$chrome" ]]; then
+            "$chrome" --version
+            if timeout 30 "$chrome" --headless --disable-gpu --disable-background-networking --disable-extensions --no-first-run --user-data-dir="$work/chrome-profile" --dump-dom "file://$work/probe.html" > "$work/dom.txt" 2> "$work/chrome.log" &&
+               grep -Fq '<body id="probe">OPENLAB_DOM_OK<script>' "$work/dom.txt"; then
+              report chromium PASS
+            else
+              report chromium FAIL
+            fi
+          else
+            report chromium MISSING
+          fi
+
+          # Generate a one-page, original synthetic PDF with standard-library Python.
+          # No external file, repository checkout, credential, cache, or artifact.
+          if python3 - "$work/input.pdf" <<'PY'
+          import pathlib
+          import sys
+          stream = b"BT /F1 12 Tf 20 80 Td (OPENLAB_PDF_OK) Tj ET\n"
+          objects = [
+              b"<< /Type /Catalog /Pages 2 0 R >>",
+              b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+              b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 120] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+              b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+              b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"endstream",
+          ]
+          data = bytearray(b"%PDF-1.4\n")
+          offsets = [0]
+          for index, obj in enumerate(objects, start=1):
+              offsets.append(len(data))
+              data.extend(f"{index} 0 obj\n".encode() + obj + b"\nendobj\n")
+          startxref = len(data)
+          data.extend(b"xref\n0 6\n0000000000 65535 f \n")
+          for offset in offsets[1:]:
+              data.extend(f"{offset:010d} 00000 n \n".encode())
+          data.extend(f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{startxref}\n%%EOF\n".encode())
+          pathlib.Path(sys.argv[1]).write_bytes(data)
+          PY
+          then
+            report synthetic-pdf PASS
+          else
+            report synthetic-pdf FAIL
+          fi
+
+          if command -v pdftotext >/dev/null 2>&1 && command -v pdfinfo >/dev/null 2>&1; then
+            pdftotext -v 2>&1 | head -n 1
+            if [[ -f "$work/input.pdf" ]] &&
+               pdfinfo "$work/input.pdf" | grep -Eq '^Pages:[[:space:]]+1$' &&
+               pdftotext -layout "$work/input.pdf" "$work/input.txt" &&
+               grep -Fxq OPENLAB_PDF_OK "$work/input.txt"; then
+              report poppler PASS
+            else
+              report poppler FAIL
+            fi
+          else
+            report poppler MISSING
+          fi
+
+          if command -v qpdf >/dev/null 2>&1; then
+            qpdf --version | head -n 1
+            if [[ -f "$work/input.pdf" ]] &&
+               qpdf --check "$work/input.pdf" > "$work/qpdf-input.log" 2>&1 &&
+               qpdf --stream-data=compress --recompress-flate --object-streams=generate "$work/input.pdf" "$work/output.pdf" &&
+               qpdf --check "$work/output.pdf" > "$work/qpdf-output.log" 2>&1; then
+              report qpdf PASS
+              if [[ -f "$work/input.txt" ]] && command -v pdfinfo >/dev/null 2>&1; then
+                if pdfinfo "$work/output.pdf" | grep -Eq '^Pages:[[:space:]]+1$' &&
+                   pdftotext -layout "$work/output.pdf" "$work/output.txt" &&
+                   cmp -s "$work/input.txt" "$work/output.txt"; then
+                  report pdf-page-and-text-equivalence PASS
+                else
+                  report pdf-page-and-text-equivalence FAIL
+                fi
+              else
+                report pdf-page-and-text-equivalence NOT_VERIFIED
+              fi
+            else
+              report qpdf FAIL
+            fi
+          else
+            report qpdf MISSING
+          fi
+
+          exit "$failed"
