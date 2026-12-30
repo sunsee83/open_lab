@@ -57,7 +57,36 @@ jobs:
           if [[ -n "$chrome" ]]; then
             "$chrome" --version
             if timeout 30 "$chrome" --headless --disable-gpu --disable-background-networking --disable-extensions --no-first-run --user-data-dir="$work/chrome-profile" --dump-dom "file://$work/probe.html" > "$work/dom.txt" 2> "$work/chrome.log" &&
-               grep -Fq '<body id="probe">OPENLAB_DOM_OK<script>' "$work/dom.txt"; then
+               python3 - "$work/dom.txt" <<'PY'
+          from html.parser import HTMLParser
+          import pathlib
+          import sys
+
+          class ProbeParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_probe = False
+                  self.seen_probe = False
+                  self.text = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "body" and dict(attrs).get("id") == "probe":
+                      self.in_probe = self.seen_probe = True
+
+              def handle_endtag(self, tag):
+                  if tag == "body":
+                      self.in_probe = False
+
+              def handle_data(self, data):
+                  if self.in_probe:
+                      self.text.append(data)
+
+          parser = ProbeParser()
+          parser.feed(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          parser.close()
+          sys.exit(0 if parser.seen_probe and "".join(parser.text).strip() == "OPENLAB_DOM_OK" else 1)
+          PY
+          then
               report chromium PASS
             else
               report chromium FAIL
@@ -102,7 +131,7 @@ jobs:
             if [[ -f "$work/input.pdf" ]] &&
                pdfinfo "$work/input.pdf" | grep -Eq '^Pages:[[:space:]]+1$' &&
                pdftotext -layout "$work/input.pdf" "$work/input.txt" &&
-               grep -Fxq OPENLAB_PDF_OK "$work/input.txt"; then
+               python3 -c 'import pathlib, sys; sys.exit(0 if pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").split() == ["OPENLAB_PDF_OK"] else 1)' "$work/input.txt"; then
               report poppler PASS
             else
               report poppler FAIL
